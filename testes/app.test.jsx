@@ -1562,3 +1562,91 @@ test("escolha do clube: cartão da força média do elenco (média dos 11 maiore
   const top = c.p.map((r) => AJUSTES[c.k]?.[`${r[1]}|${r[3]}`] ?? OVERALL[c.k]?.[`${r[1]}|${r[3]}`]?.[0] ?? 60).sort((a, b) => b - a).slice(0, 11);
   expect(card.querySelector("b").textContent).toBe((top.reduce((s, x) => s + x, 0) / 11).toFixed(1).replace(".", ","));
 });
+test("compartilhar plano: link e imagem; quem abre o link vê o plano e salva uma cópia (ou descarta)", async () => {
+  // No jsdom não existe canvas: o painel avisa e o link continua funcionando
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = () => null;
+  try {
+    const fla = DATA.clubs.find((c) => c.lg === "BRA" && c.n === "Flamengo");
+    // O mais valioso da Premier League: com certeza vira titular (e aparece como "NOVO")
+    const craque = DATA.clubs.filter((c) => c.lg === "ENG").flatMap((c) => c.p.map((p, i) => [c.k + "-" + i, p[5], p[2]])).filter((x) => x[2] !== "GOL").sort((x, y) => y[1] - x[1])[0];
+    const vendido = fla.k + "-0", contratado = craque[0];
+    localStorage.setItem(CHAVE, JSON.stringify({ plans: { [fla.k]: { club: fla.k, budget: 77, st: { [vendido]: { s: "vende", fee: 9 } }, ins: [{ id: contratado, type: "compra", fee: 20 }], form: "4-4-2", xi: {}, custom: [], nome: "Plano dos sonhos" } }, last: fla.k }));
+    render(<App />);
+    clique(await screen.findByRole("button", { name: /Flamengo 2027/ }));
+    // Resumo: botão de destaque; o topo tem o ícone
+    clique(screen.getByRole("tab", { name: "Resumo" }));
+    expect(document.querySelector("#compartilhar-resumo")).toBeTruthy();
+    clique(document.querySelector("#compartilhar"));
+    expect(painel().textContent).toContain("Compartilhar plano");
+    const link = document.querySelector("#link-plano").value;
+    expect(link).toMatch(/^http:\/\/localhost(:\d+)?\/#plano=[A-Za-z0-9_-]+$/);
+    clique(document.querySelector("#copiar-link"));
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(link));
+    expect(document.querySelector("#copiar-link").textContent).toBe("Copiado ✓");
+    // Imagem: Feed e Stories; sem canvas, aviso e botão de baixar desligado
+    await screen.findByText(/não consegue desenhar a imagem/);
+    expect(document.querySelector("#baixar-imagem").disabled).toBe(true);
+    clique(document.querySelector("#img-stories"));
+    expect(document.querySelector("#img-stories").getAttribute("aria-pressed")).toBe("true");
+    cleanup();
+
+    // Outra pessoa (navegador sem planos) abre o link
+    localStorage.clear();
+    window.history.replaceState(null, "", "/" + link.slice(link.indexOf("#")));
+    render(<App />);
+    const tela = await screen.findByText("Plano compartilhado com você");
+    expect(tela).toBeTruthy();
+    const rec = document.querySelector("#plano-recebido");
+    expect(rec.querySelector(".rec-clube").textContent).toBe("Flamengo");
+    expect(rec.textContent).toContain("Plano dos sonhos");
+    expect(rec.querySelectorAll(".rec-vaga").length).toBe(11); // 4-4-2 com o time inteiro
+    expect(rec.querySelectorAll("#rec-chegam li").length).toBe(1);
+    expect(rec.querySelectorAll("#rec-saem li").length).toBe(1);
+    expect(rec.querySelector(".rec-novo")).toBeTruthy(); // o contratado é titular e aparece como "NOVO"
+    expect(rec.querySelectorAll(".ovr").length).toBe(0);  // o overall dos jogadores não aparece ao compartilhar
+    expect(localStorage.getItem(CHAVE)).toBeNull();      // nada salvo antes de tocar em "Salvar"
+    clique(document.querySelector("#salvar-recebido"));
+    const db = salvo();
+    expect(Object.keys(db.plans)).toEqual([fla.k]);
+    const p = db.plans[fla.k];
+    expect(p).toMatchObject({ club: fla.k, budget: 77, form: "4-4-2", nome: "Plano dos sonhos", st: { [vendido]: { s: "vende", fee: 9 } } });
+    expect(p.ins).toEqual([{ id: contratado, type: "compra", fee: 20 }]);
+    expect(window.location.hash).toBe("");                // o "#plano=..." sai do endereço
+    expect(document.querySelector("#plano-aberto").textContent).toBe("Plano dos sonhos");
+    expect(aviso()).toMatch(/salvo nos seus planos/);
+    cleanup();
+
+    // Quem já tem plano do clube: o recebido vira o Plano 2 e o antigo não muda
+    const antigo = JSON.stringify(salvo().plans[fla.k]);
+    window.history.replaceState(null, "", "/" + link.slice(link.indexOf("#")));
+    render(<App />);
+    await screen.findByText("Plano compartilhado com você");
+    expect(document.querySelector(".rec-nota").textContent).toMatch(/você já tem 1 plano dele/);
+    clique(document.querySelector("#salvar-recebido"));
+    expect(Object.keys(salvo().plans).sort()).toEqual([fla.k, fla.k + "~2"].sort());
+    expect(JSON.stringify(salvo().plans[fla.k])).toBe(antigo);
+    cleanup();
+
+    // "Agora não": volta ao início sem salvar nada
+    const antes = localStorage.getItem(CHAVE);
+    window.history.replaceState(null, "", "/" + link.slice(link.indexOf("#")));
+    render(<App />);
+    await screen.findByText("Plano compartilhado com você");
+    clique(document.querySelector("#descartar-recebido"));
+    expect(await screen.findByRole("button", { name: /^Escolher clube/ })).toBeTruthy();
+    expect(localStorage.getItem(CHAVE)).toBe(antes);
+    expect(window.location.hash).toBe("");
+    cleanup();
+
+    // Link quebrado: mensagem clara e volta ao início
+    window.history.replaceState(null, "", "/#plano=quebrado");
+    render(<App />);
+    expect((await screen.findByText("Não deu para abrir este plano"))).toBeTruthy();
+    expect(document.querySelector("#erro-recebido").textContent).toMatch(/incompleto ou foi alterado/);
+    clique(document.querySelector("#descartar-recebido"));
+    expect(await screen.findByRole("button", { name: /^Escolher clube/ })).toBeTruthy();
+  } finally {
+    HTMLCanvasElement.prototype.getContext = getContext;
+  }
+});

@@ -123,6 +123,7 @@ Foi inspirado no reconstruindo.thefenomeno.com, mas **não deve copiá-lo**. O f
   - `testes/estrangeiros.test.js`: limite de estrangeiros (Brasileirão, Argentina, LaLiga, o filtro do Mercado e a dupla nacionalidade).
   - `testes/overall.test.js`: overall (Mbappé = 91), ajustes manuais (Fábio = 78, Thiago Mendes = 79), força do time, ordem Overall e o overall na recomendação.
   - `testes/simulacao.test.js`: simulador da temporada (calendário, metas de calibração do motor com 1.000 Brasileirões, substituições, lance a lance, composição, semente, faixas, previsão e desempenho).
+  - `testes/compartilhar.test.js`: link do plano (ida e volta, time criado, link alterado de propósito, tamanho) e os dados do cartão.
   - `testes/mercado.test.js`: janela da IA do simulador (caixa, no máximo 4 contratações, jogador repetido, jogadores do plano, regras do reforço, rivais, semente, interruptor desligado e tempo).
 - Com as ~30 mil fotos, o `npm run dev` às vezes demora para servir as imagens. Para conferir fotos, use `npm run build` e `npm run preview`.
 - `npm run build`: gera a versão final em `dist/` (não vai para o git). `npm run preview` serve o `dist/` para conferir.
@@ -155,6 +156,8 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
   - `times.js`: times criados do zero (`registrarTimes`, `sugerirSigla`, `caixaSugerido`, cores e modelos de escudo).
   - `lista.js`: Lista de jogadores (filtros, ordens, páginas e a URL).
   - `estrangeiros.js`: limite de estrangeiros.
+  - `compartilhar.js`: link do plano (`codificarPlano`, `linkDoPlano`, `codigoDaUrl`, `decodificarPlano`) e `dadosDoCartao` (o que a tela do plano recebido e a imagem mostram).
+  - `imagemPlano.js`: a imagem do plano para redes sociais, desenhada em `<canvas>` (`desenharPlano`, `paraBlob`, `FORMATOS`).
   - `simulacao/`: o simulador da temporada (ver "Simulador da temporada", abaixo).
 - `public/apelidos.json`: `{ "apelido": "Nome exato como está no data.json" }`, usado na busca do Mercado. Um teste confere que todo nome existe.
 - `public/data.json`: `{leagues, clubs, updated}`. **É gerado pelo `build_final.py`: não editar à mão.**
@@ -284,6 +287,15 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
   - Escolha salva em `plantel:moeda`.
   - Cotação da API Frankfurter (`https://api.frankfurter.dev/v1/...`; o endereço `.app` redireciona sem CORS e falha no navegador), salva em `plantel:cotacao`. Se a busca falhar, usa a salva; sem nada salvo, usa `COTACAO_RESERVA`.
   - O rodapé mostra a cotação usada e a data.
+- **Compartilhar plano** (13/12/2026; `PainelCompartilhar.jsx`, `PlanoRecebido.jsx`, `compartilhar.js`, `imagemPlano.js`):
+  - **Onde:** ícone no topo do plano (`#compartilhar`, ao lado do sol/lua) e o cartão "Compartilhar plano" no Resumo (`#compartilhar-resumo`). Abrem o painel `compartilhar` (`app.compartilhar`).
+  - **Link:** `https://site/#plano=<código>`. O plano inteiro vai no próprio endereço, depois do `#` (nada vai para servidor; a Vercel nem vê). O código é um JSON compacto em base64url (formato no topo de `compartilhar.js`): jogador do próprio clube vira só o número (`"T1958-12"` → `12`), jogadores criados viram `"N0"`, `"N1"`; time criado do zero vai junto (`t`). Um plano típico dá ~300–800 caracteres.
+  - **Quem abre o link** vê a tela `PlanoRecebido` (por cima de tudo, na cor do clube): campinho, força, caixa, chegam/saem e as listas. "Salvar e abrir este plano" (`#salvar-recebido`) cria um plano NOVO do clube (`novoIdDePlano`: os planos que a pessoa já tem não mudam) e tira o `#plano=` do endereço; "Agora não" (`#descartar-recebido`) volta ao início sem salvar. Link colado com o site aberto também funciona (`hashchange`).
+  - **Segurança:** `decodificarPlano` não confia em nada do link: confere clube, liga, ids, valores (sem negativos), cores (`#rrggbb`), textos (sem caracteres de controle, até 40 letras), posições e formação; descarta o que não existe mais (jogador que saiu numa atualização dos dados) e preenche a vaga (`preencherVagas`, em `escalacao.js`). Link quebrado mostra "Não deu para abrir este plano".
+  - **Time criado do zero no link:** entra em `D.CL` como `temporario` só para a prévia; ao salvar vira um time de verdade (`plantel:times`). Se a chave `U...` já for de outro time de quem abriu, ganha uma chave nova.
+  - **Imagem:** PNG desenhado em canvas, sem biblioteca, em dois formatos: Feed 1080×1350 (4:5) e Stories 1080×1920 (9:16, com o topo e o pé livres para a interface do Instagram). Fundo na cor do clube (`corDeFundo`) com o escudo de marca-d'água; cabeçalho (escudo, "PLANO 2027 · LIGA", clube, nome do plano e formação); campinho com foto, nome curto e o selo "NOVO" em quem chegou (o overall dos jogadores **não aparece**, nem na imagem nem na tela de quem abre o link, a pedido do Philipe; a força do time continua); força (antes → depois), caixa, chegam/saem e idade média; listas de quem chega e quem sai (os de maior overall primeiro, sem mostrar o número); rodapé "Plantel · Monte o seu em <site>". "Baixar imagem" (`#baixar-imagem`) e, onde o navegador deixa mandar arquivos (celular), "Enviar imagem…" pelo menu do sistema. Para mudar posições e tamanhos: `LAYOUT` em `imagemPlano.js`.
+  - Sem canvas (testes no jsdom), o painel avisa e o link continua funcionando.
+  - **Topo no celular:** com o botão novo, até 420px o logo mostra só o ícone e a barra tem menos espaço entre as peças (antes ela já passava ~20 px num celular de 375 px).
 - Temporada planejada: "2027" nas ligas de calendário anual (BRA, BRB, ARG, USA) e "27/28" nas demais.
 - Outras chaves do localStorage: `plantel:times` (times criados do zero; ver acima), `plantel:sim` e `plantel:velocidade` (simulador da temporada; ver abaixo), `plantel:caixa`, `plantel:escalar`, `plantel:moeda`, `plantel:cotacao` e `plantel:tema`.
 - Os planos ficam salvos no localStorage (chave `plantel:v2`, formato `{plans:{<id do plano>: plano}, last: <id>}`). Plano de time criado: mesma coisa, com a chave "U...". **Não mudar os nomes dos campos do plano** (`club, budget, st, ins, form, xi, custom`), senão quem já tem planos salvos os perde.
@@ -531,7 +543,8 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
    - Feito em 13/12/2026: Brasileirão (caem Botafogo, Internacional, Remo e Chapecoense), playoffs da Série B (Vila Nova e Fortaleza), as três finais, e quedas e acessos de ARG, COL, PER e CHI.
    - Ainda em aberto em `acesso-rebaixamento.json` (o site simula ou o usuário escolhe): 2º acesso da Argentina (final do Reducido, Colón x Deportivo Madryn, 13 e 19/12), do Peru (ADA Jaén x Mannucci, 13/12) e do Chile (San Luis x Antofagasta, volta em 13/12). Quando sair o resultado, passar o vencedor para `confirmados` e apagar `pendentes`.
    - Testes das vagas em aberto usam `testes/cenario-novembro.js`, que recria o cenário de 22/11 (Brasileirão em aberto, finais sem resultado) só durante o teste.
-4. Link compartilhável do plano e modo "desafio diário" (para depois).
+4. Modo "desafio diário" (para depois). O link compartilhável e a imagem do plano foram feitos em 13/12/2026.
+5. Ideias combinadas com o Philipe (13/12/2026): comparar jogadores lado a lado, comparar planos do mesmo clube, simulador com lesões/expulsões e modo carreira (várias temporadas).
 
 ## Feito
 - 20/11/2026: migração para React + Vite (a versão antiga sem framework está na tag git `antes-do-react`), publicada na Vercel. Escudos em alta resolução.
@@ -540,6 +553,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
 - 23/11/2026: simulador v2: formatos das ligas e temporada atual real (etapa 1), copas (etapa 2) e janela da IA (etapa 3; no mesmo dia, o mercado completo foi trocado pela versão simples, só com contratações).
 - 23/11/2026 (tarde): motor de placar v2 (menos goleadas, calibrado; página /debug-motor), substituições coerentes, lance a lance com estatísticas e animação de gol, dupla nacionalidade (public/nacionalidades.json).
 - 23/11/2026 (noite): times superiores mais regulares (motor recalibrado), disputa por pênaltis, transferências entre rivais raríssimas (public/rivais.json) e vários planos do mesmo clube.
+- 13/12/2026: campeões, rebaixados e finais de 2026 (Brasileirão, Série B, Libertadores, Sul-Americana, Copa do Brasil, ARG, COL, PER, CHI) e compartilhar plano (link com o plano no endereço e imagem para Feed/Stories).
 - 24/11/2026: ajustes manuais de overall (114), força média na escolha do clube, seletor de competições do simulador sem textos encavalados no celular (botões não encolhem; nomes curtos: Champions, Europa, Conference).
 
 ## Cuidados

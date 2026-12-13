@@ -9,7 +9,7 @@ import { iniciais, lum } from "../logica/formato.js";
 //   classico  escudo na cor principal com borda na 2ª cor
 //   faixa     escudo na cor principal com uma faixa larga na 2ª cor, onde fica a sigla
 //   redondo   círculo na cor principal com anel na 2ª cor
-const ESCUDO = "M8 6 H92 V58 C92 88 70 104 50 114 C30 104 8 88 8 58 Z";
+export const ESCUDO = "M8 6 H92 V58 C92 88 70 104 50 114 C30 104 8 88 8 58 Z"; // também usado na imagem do plano
 const tinta = (cor) => (lum(cor || "#000") > 0.6 ? "#151619" : "#fff");
 export function EscudoCriado({ sigla = "", c = "#0b3d91", c2 = "#ffffff", modelo = "classico", z = 32, nome, decorativo = false }) {
   const id = useId().replace(/:/g, "");

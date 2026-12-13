@@ -10,6 +10,7 @@ import { short } from "../logica/formato.js";
 import { forcaAntes, forcaDoTime } from "../logica/escalacao.js";
 import { EstrangeirosNoElenco } from "./Estrangeiros.jsx";
 import { fmtForca } from "./Time.jsx";
+import { IconeCompartilhar } from "./paineis/PainelCompartilhar.jsx";
 
 const ROTULO_SAIDA = { vende: "venda", empresta: "empréstimo", libera: "liberado" };
 
@@ -154,8 +155,13 @@ export default function Resumo({ app }) {
       <ListaEmprestimo id="devolvidos" titulo="Devolvidos" lista={dv} valor={({ p }) => "ao " + p.emp.de.n} />
       <ListaEmprestimo id="comprados" titulo="Comprados (estavam emprestados)" lista={cp} valor={({ x }) => dinheiro(+x.fee || 0)} />
 
+      <button className="comp-cta" id="compartilhar-resumo" onClick={app.compartilhar}>
+        <span className="comp-cta-ic" aria-hidden="true"><IconeCompartilhar z={20} /></span>
+        <span className="comp-cta-txt"><b>Compartilhar plano</b><small>Link para os amigos abrirem e imagem para as redes sociais</small></span>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+      </button>
       <div className="acts">
-        <button className="btn pri" id="copy" onClick={copiar}>Copiar resumo</button>
+        <button className="btn" id="copy" onClick={copiar}>Copiar resumo</button>
         <button className="btn" id="chg" onClick={() => app.abrirPainel("clube")}>Reiniciar progresso</button>
       </div>
       <div id="copyBox">

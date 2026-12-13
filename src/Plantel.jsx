@@ -12,6 +12,7 @@ import { escalarSozinho, completarTime } from "./logica/escalacao.js";
 import { usarMoeda } from "./logica/dinheiro.js";
 import { buscarCotacao, lerCotacaoSalva, lerMoeda, salvarMoeda } from "./logica/cotacao.js";
 import { salvarTema, temaAtual } from "./logica/tema.js";
+import { codigoDaUrl, decodificarPlano } from "./logica/compartilhar.js";
 import Topo from "./componentes/Topo.jsx";
 import EscolhaClube from "./componentes/EscolhaClube.jsx";
 import ListaJogadores from "./componentes/ListaJogadores.jsx";
@@ -19,6 +20,7 @@ import Elenco from "./componentes/Elenco.jsx";
 import Mercado from "./componentes/Mercado.jsx";
 import Time from "./componentes/Time.jsx";
 import Resumo from "./componentes/Resumo.jsx";
+import PlanoRecebido from "./componentes/PlanoRecebido.jsx";
 import Simulador, { PainelElencoSim, PainelSimOpcoes, PainelTabelaAtual } from "./componentes/Simulador.jsx";
 import Painel, { Congelado } from "./componentes/Painel.jsx";
 import Rodape from "./componentes/Rodape.jsx";
@@ -33,15 +35,29 @@ import PainelExcluirPlano from "./componentes/paineis/PainelExcluirPlano.jsx";
 import PainelEmprestado from "./componentes/paineis/PainelEmprestado.jsx";
 import PainelTime, { PainelExcluirTime } from "./componentes/paineis/PainelTime.jsx";
 import { PainelFicha, PainelFiltrosLista } from "./componentes/paineis/PainelLista.jsx";
+import PainelCompartilhar from "./componentes/paineis/PainelCompartilhar.jsx";
 
 const ABAS = { elenco: Elenco, mercado: Mercado, time: Time, resumo: Resumo };
 const PAINEIS = { jogador: PainelJogador, compra: PainelCompra, filtros: PainelFiltros, criar: PainelCriar, clube: PainelClube, orcamento: PainelOrcamento, posicao: PainelPosicao, excluirPlano: PainelExcluirPlano, emprestado: PainelEmprestado, reserva: PainelReserva,
-  time: PainelTime, excluirTime: PainelExcluirTime, filtrosLista: PainelFiltrosLista, ficha: PainelFicha, simOpcoes: PainelSimOpcoes, simAtual: PainelTabelaAtual, simElenco: PainelElencoSim };
+  time: PainelTime, excluirTime: PainelExcluirTime, filtrosLista: PainelFiltrosLista, ficha: PainelFicha, simOpcoes: PainelSimOpcoes, simAtual: PainelTabelaAtual, simElenco: PainelElencoSim,
+  compartilhar: PainelCompartilhar };
 
 // Clubes de uma liga em ordem alfabética
 const clubesDa = (lg) => D.CLUBS.filter((c) => c.lg === lg).sort((a, b) => a.n.localeCompare(b.n));
 // Posição do país (na lista PAISES) de uma liga
 const paisDa = (lg) => Math.max(0, PAISES.findIndex((p) => p.ligas.includes(lg)));
+
+// Plano compartilhado por link (#plano=...): { plano, time } para mostrar, { erro } se o link não abre, ou null
+function lerRecebido() {
+  const codigo = codigoDaUrl(window.location.hash);
+  if (!codigo) return null;
+  try { return decodificarPlano(codigo); } catch (e) { return { erro: e.message }; }
+}
+// Tira o "#plano=..." do endereço (o plano já foi salvo ou descartado)
+function limparHash() {
+  const { pathname, search } = window.location;
+  window.history.replaceState(null, "", pathname + search);
+}
 
 // Pinta o destaque do site com a cor do clube (ou a 2ª cor, se a 1ª for clara demais)
 function aplicarCor(k) {
@@ -70,6 +86,8 @@ export default function Plantel() {
   const [aba, setAba] = useState("elenco");
   // Simulador da temporada: página própria por cima do plano (botão "Simular temporada" no topo)
   const [simulador, setSimulador] = useState(false);
+  // Plano recebido por link: aparece numa tela própria, por cima de tudo, até salvar ou descartar
+  const [recebido, setRecebido] = useState(lerRecebido);
   // Tela antes do plano: "inicio", "pais", "divisao", "clube" ou "lista" (Lista de jogadores).
   // O site sempre abre no início, a não ser que o endereço traga filtros da Lista (?liga=BRA&pos=CA).
   // País, liga e clube começam no último clube aberto (para quem volta a ele).
@@ -273,6 +291,27 @@ export default function Plantel() {
     mostrarAviso(n + " excluído");
   }
 
+  // ---------- Plano recebido por link ----------
+  // Salva uma cópia como plano novo do clube (o time criado do zero vem junto, se for o caso) e abre
+  function salvarRecebido() {
+    const { plano: p, time } = recebido;
+    if (time && !times[p.club]) setTimes({ ...times, [p.club]: time });
+    const id = novoIdDePlano(db, p.club);
+    limparHash();
+    setRecebido(null);
+    fecharPainel();
+    abrirPlano(id, p.club, { ...db, plans: { ...db.plans, [id]: structuredClone(p) } });
+    setTela("inicio");
+    mostrarAviso(`${nomeDoPlano(id, p)} do ${D.CL[p.club].n} salvo nos seus planos`);
+  }
+  function descartarRecebido() {
+    const k = recebido?.plano?.club;
+    if (k && D.CL[k]?.temporario) delete D.CL[k]; // time criado só para a prévia
+    limparHash();
+    setRecebido(null);
+    window.scrollTo(0, 0);
+  }
+
   // ---------- Menu e Lista de jogadores ----------
   // Volta ao menu (tela inicial) de qualquer lugar
   function irMenu() {
@@ -335,7 +374,7 @@ export default function Plantel() {
 
   // Cor de destaque: do clube aberto ou do clube mostrado no carrossel (na Lista de jogadores, nenhuma)
   const naLista = !aberto && tela === "lista";
-  const clubeDaCor = plano?.club || (naLista ? null : clubes[indice]?.k);
+  const clubeDaCor = recebido?.plano?.club || plano?.club || (naLista ? null : clubes[indice]?.k);
   useEffect(() => { aplicarCor(clubeDaCor); }, [clubeDaCor]);
 
   // Endereço: na Lista de jogadores, os filtros ficam na URL; fora dela, a URL fica limpa
@@ -344,6 +383,13 @@ export default function Plantel() {
     const desejado = naLista ? urlDosFiltros(lista) : "";
     if (search !== desejado) window.history.replaceState(null, "", pathname + desejado + hash);
   }, [naLista, lista]);
+
+  // Link de plano colado com o site já aberto (o endereço muda só no "#"): mostra o plano recebido
+  useEffect(() => {
+    const mudou = () => { if (codigoDaUrl(window.location.hash)) { fecharPainel(); setRecebido(lerRecebido()); window.scrollTo(0, 0); } };
+    window.addEventListener("hashchange", mudou);
+    return () => window.removeEventListener("hashchange", mudou);
+  }, []);
 
   // Teclado: Esc fecha o painel; na etapa do clube, as setas trocam de clube
   useEffect(() => {
@@ -365,13 +411,16 @@ export default function Plantel() {
     criarTime, salvarTime, excluirTime, irMenu, abrirLista, abrirClubeNaEscolha, abrirSimulador, fecharSimulador,
     abrirClube, abrirPlano, novoPlanoDoClube, renomearPlano, trocarClube, reiniciarClube, excluirPlano, abrirJogador, abrirPainel, fecharPainel,
     mudar, irPara, passo, planejarClube, escolherPais, escolherDivisao, voltar, aviso: mostrarAviso,
+    salvarRecebido, descartarRecebido, compartilhar: () => abrirPainel("compartilhar"),
   };
   const Aba = ABAS[aba];
   const ConteudoPainel = PAINEIS[painel.tipo];
 
   return (
     <>
-      {plano && simulador ? (
+      {recebido ? (
+        <PlanoRecebido app={app} recebido={recebido} /> /* link de plano: tela própria até salvar ou descartar */
+      ) : plano && simulador ? (
         <Simulador app={app} /> /* página própria, com topo, rodapé e barra de ações */
       ) : plano ? (
         <>

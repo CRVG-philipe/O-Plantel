@@ -9,6 +9,7 @@ import SeletorMoeda from "./SeletorMoeda.jsx";
 import { rotuloLiga } from "../logica/simulacao/composicao.js";
 import BotaoTema from "./BotaoTema.jsx";
 import { nomeDoPlano, planosDoClube } from "../logica/planos.js";
+import { IconeCompartilhar } from "./paineis/PainelCompartilhar.jsx";
 
 const ABAS = [["elenco", "Elenco"], ["mercado", "Mercado"], ["time", "Time"], ["resumo", "Resumo"]];
 
@@ -38,6 +39,11 @@ export default function Topo({ app }) {
           </button>
           <div className="logo"><i></i>Plantel</div>
           <span style={{ marginLeft: "auto" }}><SeletorMoeda app={app} /></span>
+          {plano && (
+            <button className="tema" id="compartilhar" onClick={app.compartilhar} aria-label="Compartilhar plano" title="Compartilhar plano (link e imagem)">
+              <IconeCompartilhar />
+            </button>
+          )}
           <BotaoTema app={app} />
           <span id="clubSlot">
             {plano && (

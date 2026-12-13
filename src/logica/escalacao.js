@@ -75,16 +75,20 @@ export function completarTime(plano) {
   const sq = elencoAtual(plano), ids = new Set(sq.map((p) => p.id));
   let saiu = false;
   for (const i in plano.xi) if (!ids.has(plano.xi[i])) { delete plano.xi[i]; saiu = true; }
-  if (saiu) {
-    const usados = new Set([...Object.values(plano.xi), ...todosReservas(plano)]), sl = FORMS[plano.form];
-    for (const ordem of PASSADAS)
-      sl.forEach(([r], i) => {
-        if (plano.xi[i]) return;
-        const c = melhorPara(sq, usados, r, ordem);
-        if (c) { plano.xi[i] = c.id; usados.add(c.id); }
-      });
-  }
+  if (saiu) preencherVagas(plano, null, sq);
   limparReservas(plano);
+}
+
+// Preenche as vagas vazias com os melhores que sobraram no elenco (todas, ou só as vagas do conjunto "so").
+// Usado pelo completarTime e pelo plano recebido por link (vaga cujo jogador não existe mais).
+export function preencherVagas(plano, so = null, sq = elencoAtual(plano)) {
+  const usados = new Set([...Object.values(plano.xi), ...todosReservas(plano)]), sl = FORMS[plano.form];
+  for (const ordem of PASSADAS)
+    sl.forEach(([r], i) => {
+      if (plano.xi[i] || (so && !so.has(i))) return;
+      const c = melhorPara(sq, usados, r, ordem);
+      if (c) { plano.xi[i] = c.id; usados.add(c.id); }
+    });
 }
 
 // Quando alguém é contratado: entra numa vaga vazia em que seja "ideal",
