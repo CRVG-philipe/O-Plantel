@@ -966,7 +966,7 @@ button.sim-jogo-linha:not(:disabled):hover{background:var(--sf2)}
 .comp-link .btn.comp-ok{background:var(--pos);color:#fff}
 .comp-enviar{width:100%;margin-top:8px}
 .comp-img-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.comp-img-cab h4{margin:0}
+.comp-sec>h4#comp-img-tit{margin-bottom:8px}
 .comp-img-cab .seg{margin:0}
 .comp-img-cab .seg .mute{font-weight:500;font-size:12px}
 .comp-previa{position:relative;width:100%;max-width:330px;margin:0 auto 12px;border-radius:14px;overflow:hidden;background:var(--sf2);box-shadow:0 14px 34px -18px rgba(0,0,0,.55);display:grid;place-items:center;transition:max-width .25s}

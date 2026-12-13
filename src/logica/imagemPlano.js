@@ -4,7 +4,8 @@
 //   paraBlob(canvas) → Promise<Blob>
 //
 // "dados" vem de dadosDoCartao() (compartilhar.js). Formatos: "feed" (1080×1350, 4:5) e "stories" (1080×1920, 9:16).
-// Peças, de cima para baixo: cabeçalho (escudo, temporada, clube, nome do plano), campinho com os 11 (foto, nome e o
+// Duas imagens: "Time" (desenharPlano) e "Chegam e saem" (desenharMovimentos, com TODOS que chegam e saem).
+// Peças da imagem "Time", de cima para baixo: cabeçalho (escudo, temporada, clube, nome do plano), campinho com os 11 (foto, nome e o
 // selo "NOVO" em quem chegou; o overall dos jogadores não aparece), quatro números (força, caixa, chegam/saem, idade) e as listas de quem chega e
 // quem sai. No rodapé, a marca do Plantel e o endereço do site.
 // As fotos e escudos são os mesmos arquivos do site (mesmo endereço), então o canvas pode virar PNG.
@@ -176,29 +177,22 @@ function rotulo(m) {
   return m.fee ? dinheiro(+m.fee) : m.tipo === "compra" ? "grátis" : "—";
 }
 
-// ---------- a imagem ----------
-export async function desenharPlano(dados, formato = "feed", { site = window.location.host } = {}) {
-  const F = FORMATOS[formato] || FORMATOS.feed, Lo = LAYOUT[formato] || LAYOUT.feed;
+// ---------- peças comuns às duas imagens ----------
+// Canvas do tamanho do formato (null = o navegador não desenha em canvas)
+function novaTela(F) {
   const tela = document.createElement("canvas");
   tela.width = F.w;
   tela.height = F.h;
   let ctx = null;
   try { ctx = tela.getContext("2d"); } catch (e) { ctx = null; }
-  if (!ctx) return null;
+  return ctx ? { tela, ctx } : null;
+}
+const carregarEscudo = (clube) => (clube.criado || !clube.hd ? null : carregar(`img/teams/${clube.hd}.webp`));
+const carregarFotos = (lista) => Promise.all(lista.map((p) => (p?.hd ? carregar(`img/players/${p.hd}.webp`) : null)));
 
-  const { clube, vagas } = dados;
-  const N = Lo.linhas;
-  const listados = [...dados.chegam.slice(0, N), ...dados.saem.slice(0, N)];
-  // Carrega escudo, fotos e fontes ao mesmo tempo
-  const [escudo, fotosCampo, fotosLista] = await Promise.all([
-    clube.criado || !clube.hd ? null : carregar(`img/teams/${clube.hd}.webp`),
-    Promise.all(vagas.map((v) => (v.p?.hd ? carregar(`img/players/${v.p.hd}.webp`) : null))),
-    Promise.all(listados.map((m) => (m.p?.hd ? carregar(`img/players/${m.p.hd}.webp`) : null))),
-    esperarFontes(),
-  ]);
-
-  const W = F.w, H = F.h, pad = Lo.pad;
-  // Fundo: a cor do clube (escura o bastante para o texto branco), escurecendo para baixo, com brilho da 2ª cor
+// Fundo: a cor do clube (escura o bastante para o texto branco), escurecendo para baixo, com brilho da 2ª cor
+// e o escudo grande como marca-d'água no canto. Devolve a cor de base (usada no rodapé).
+function pintarFundo(ctx, clube, escudo, W, H) {
   const base = corDeFundo(clube);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
@@ -213,7 +207,6 @@ export async function desenharPlano(dados, formato = "feed", { site = window.loc
   sombra.addColorStop(1, "rgba(0,0,0,.5)");
   ctx.fillStyle = sombra;
   ctx.fillRect(0, 0, W, H);
-  // Escudo grande como marca-d'água, no canto
   if (escudo) {
     ctx.save();
     ctx.globalAlpha = 0.07;
@@ -221,8 +214,12 @@ export async function desenharPlano(dados, formato = "feed", { site = window.loc
     ctx.drawImage(escudo, W - z * 0.72, -z * 0.18, z, z);
     ctx.restore();
   }
+  return base;
+}
 
-  // ---------- cabeçalho ----------
+// Cabeçalho: escudo num círculo branco, "PLANO 2027 · LIGA", nome do clube e uma linha embaixo
+function pintarCabecalho(ctx, dados, escudo, Lo, W, linha) {
+  const { clube } = dados, pad = Lo.pad;
   const rE = 72, cxE = pad + rE, cyE = Lo.topo + rE;
   ctx.beginPath();
   ctx.arc(cxE, cyE, rE, 0, Math.PI * 2);
@@ -237,7 +234,57 @@ export async function desenharPlano(dados, formato = "feed", { site = window.loc
   const xt = cxE + rE + 30, lt = W - xt - pad;
   texto(ctx, `PLANO ${dados.temporada} · ${dados.liga.n.toUpperCase()}`, xt, Lo.topo + 42, { peso: 700, tam: 24, cor: "rgba(255,255,255,.72)", larg: lt, espaco: 2 });
   texto(ctx, clube.n, xt, Lo.topo + 104, { peso: 800, tam: clube.n.length > 18 ? 50 : 60, larg: lt });
-  texto(ctx, [dados.nomePlano, dados.formacao].filter(Boolean).join(" · "), xt, Lo.topo + 146, { peso: 500, tam: 28, cor: "rgba(255,255,255,.82)", larg: lt });
+  texto(ctx, linha, xt, Lo.topo + 146, { peso: 500, tam: 28, cor: "rgba(255,255,255,.82)", larg: lt });
+}
+
+// Rodapé: linha fina, marca do Plantel e "Monte o seu em <site>"
+function pintarRodape(ctx, base, Lo, W, site) {
+  const yr = Lo.rodape, pad = Lo.pad;
+  ctx.fillStyle = "rgba(255,255,255,.14)";
+  ctx.fillRect(pad, yr - 46, W - pad * 2, 2);
+  ctx.beginPath();
+  ctx.arc(pad + 12, yr - 9, 12, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(pad + 12, yr - 9, 5, 0, Math.PI * 2);
+  ctx.fillStyle = base;
+  ctx.fill();
+  texto(ctx, "Plantel", pad + 34, yr, { peso: 800, tam: 30 });
+  if (site) texto(ctx, "Monte o seu em " + site, W - pad, yr - 2, { peso: 600, tam: 22, cor: "rgba(255,255,255,.72)", alinhar: "right" });
+}
+
+// Caixas de números lado a lado: [[rótulo, valor, sub, cor do sub], ...]
+function pintarNumeros(ctx, numeros, x0, y, larguraTotal, h) {
+  const gap = 16, n = numeros.length, nw = (larguraTotal - gap * (n - 1)) / n;
+  numeros.forEach(([rot, val, sub, corSub, corVal], i) => {
+    const x = x0 + i * (nw + gap);
+    caixaArredondada(ctx, x, y, nw, h, 22);
+    ctx.fillStyle = "rgba(255,255,255,.1)";
+    ctx.fill();
+    texto(ctx, rot, x + 20, y + 34, { peso: 700, tam: 18, cor: "rgba(255,255,255,.65)", larg: nw - 40, espaco: 1.5 });
+    texto(ctx, val, x + 20, y + h * 0.64, { peso: 800, tam: 38, cor: corVal || "#fff", larg: nw - 40 });
+    texto(ctx, sub, x + 20, y + h - 18, { peso: 600, tam: 19, cor: corSub || "rgba(255,255,255,.65)", larg: nw - 40 });
+  });
+}
+
+// ---------- imagem 1: o time ----------
+export async function desenharPlano(dados, formato = "feed", { site = window.location.host } = {}) {
+  const F = FORMATOS[formato] || FORMATOS.feed, Lo = LAYOUT[formato] || LAYOUT.feed;
+  const t = novaTela(F);
+  if (!t) return null;
+  const { tela, ctx } = t;
+  const { clube, vagas } = dados;
+  const N = Lo.linhas;
+  const listados = [...dados.chegam.slice(0, N), ...dados.saem.slice(0, N)];
+  // Carrega escudo, fotos e fontes ao mesmo tempo
+  const [escudo, fotosCampo, fotosLista] = await Promise.all([
+    carregarEscudo(clube), carregarFotos(vagas.map((v) => v.p)), carregarFotos(listados.map((m) => m.p)), esperarFontes(),
+  ]);
+
+  const W = F.w, H = F.h, pad = Lo.pad;
+  const base = pintarFundo(ctx, clube, escudo, W, H);
+  pintarCabecalho(ctx, dados, escudo, Lo, W, [dados.nomePlano, dados.formacao].filter(Boolean).join(" · "));
 
   // ---------- campinho ----------
   const [cy0, ch] = Lo.campo, cx0 = pad, cw = W - pad * 2;
@@ -284,26 +331,16 @@ export async function desenharPlano(dados, formato = "feed", { site = window.loc
   });
 
   // ---------- números ----------
-  const gap = 16, nw = (W - pad * 2 - gap * 3) / 4, ny = Lo.nums, nh = Lo.numsH;
   const { antes, depois } = dados.forca;
   const dif = antes != null && depois != null ? Math.round((depois - antes) * 10) / 10 : null;
-  const numeros = [
+  pintarNumeros(ctx, [
     ["FORÇA", depois != null ? virgula(depois) : "—", antes != null && dif != null ? `antes ${virgula(antes)} · ${dif > 0 ? "+" : dif < 0 ? "−" : "±"}${virgula(Math.abs(dif))}` : "titulares", dif > 0 ? VERDE : dif < 0 ? VERMELHO : null],
     ["CAIXA", dinheiro(dados.caixa), "no fim do plano", dados.caixa < 0 ? VERMELHO : null],
     ["CHEGAM · SAEM", `+${dados.chegam.length}  −${dados.saem.length}`, `${dados.jogadores} no elenco`, null],
     ["IDADE MÉDIA", dados.idade != null ? virgula(dados.idade) : "—", "anos", null],
-  ];
-  numeros.forEach(([rot, val, sub, corSub], i) => {
-    const x = pad + i * (nw + gap);
-    caixaArredondada(ctx, x, ny, nw, nh, 22);
-    ctx.fillStyle = "rgba(255,255,255,.1)";
-    ctx.fill();
-    texto(ctx, rot, x + 20, ny + 34, { peso: 700, tam: 18, cor: "rgba(255,255,255,.65)", larg: nw - 40, espaco: 1.5 });
-    texto(ctx, val, x + 20, ny + nh * 0.64, { peso: 800, tam: 38, larg: nw - 40 });
-    texto(ctx, sub, x + 20, ny + nh - 18, { peso: 600, tam: 19, cor: corSub || "rgba(255,255,255,.65)", larg: nw - 40 });
-  });
+  ], pad, Lo.nums, W - pad * 2, Lo.numsH);
 
-  // ---------- quem chega e quem sai ----------
+  // ---------- quem chega e quem sai (os primeiros; todos estão na imagem "Chegam e saem") ----------
   const colW = (W - pad * 2 - 24) / 2, ly = Lo.listas, lh = 56;
   [[dados.chegam, "CHEGAM", VERDE, 0], [dados.saem, "SAEM", VERMELHO, N]].forEach(([lista, tit, cor, desloc], col) => {
     const x = pad + col * (colW + 24);
@@ -326,22 +363,129 @@ export async function desenharPlano(dados, formato = "feed", { site = window.loc
     if (lista.length > N) texto(ctx, `+ ${lista.length - mostrar} outros`, x, ly + 26 + mostrar * lh + lh / 2 + 8, { peso: 600, tam: 22, cor: "rgba(255,255,255,.6)" });
   });
 
-  // ---------- rodapé ----------
-  const yr = Lo.rodape;
-  ctx.fillStyle = "rgba(255,255,255,.14)";
-  ctx.fillRect(pad, yr - 46, W - pad * 2, 2);
-  ctx.beginPath();
-  ctx.arc(pad + 12, yr - 9, 12, 0, Math.PI * 2);
-  ctx.fillStyle = "#fff";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(pad + 12, yr - 9, 5, 0, Math.PI * 2);
-  ctx.fillStyle = base;
-  ctx.fill();
-  texto(ctx, "Plantel", pad + 34, yr, { peso: 800, tam: 30 });
-  if (site) texto(ctx, "Monte o seu em " + site, W - pad, yr - 2, { peso: 600, tam: 22, cor: "rgba(255,255,255,.72)", alinhar: "right" });
+  pintarRodape(ctx, base, Lo, W, site);
   return tela;
 }
+
+// ---------- imagem 2: todos que chegam e saem ----------
+// Cada linha: foto, nome, "posição · idade · de onde veio / para onde vai" e, à direita, o valor (ou o tipo).
+// Uma coluna quando cabe com linhas de 56 px ou mais; senão, duas (chegam à esquerda, saem à direita). As linhas vão
+// de 92 px (poucos jogadores: tudo maior) a 44 px (muitos: letra menor). Cabem ~36 no Feed e ~50 no Stories;
+// só acima disso a última linha da lista vira "+ N outros".
+const LINHA_MAX = 92, LINHA_MIN = 44, UMA_COLUNA_MIN = 56, TITULO = 58;
+
+function detalhe(m, chega) {
+  const p = m.p, partes = [p.pos];
+  if (p.a) partes.push(`${p.a} anos`);
+  if (chega) {
+    if (m.tipo === "volta") partes.push("volta de empréstimo");
+    else if (m.de) partes.push("do " + m.de);
+    else if (String(p.id).startsWith("NOVO")) partes.push("criado no Plantel");
+  } else {
+    if (m.tipo === "devolve" && p.emp?.de?.n) partes.push("volta ao " + p.emp.de.n);
+    else if (m.foraEmprestado) partes.push("estava emprestado");
+  }
+  return partes.join(" · ");
+}
+
+// Tamanhos das letras pela altura da linha
+const tamanhos = (h) => (h >= 84 ? [31, 22, 29, 22] : h >= 66 ? [27, 20, 26, 21] : h >= 54 ? [24, 18, 24, 19] : [21, 15.5, 21, 17]);
+
+function pintarLinha(ctx, m, img, x, y, w, h, chega) {
+  const r = Math.round(Math.min(34, h * 0.37)), cy = y + h / 2;
+  const [tNome, tSub, tValor, tTipo] = tamanhos(h);
+  foto(ctx, img, m.p, x + r + 4, cy, r, corSetor(m.p.pos));
+  const valor = rotulo(m);
+  const destaque = (m.tipo === "compra" || m.tipo === "vende") && m.fee;
+  ctx.font = fonte(destaque ? 800 : 600, destaque ? tValor : tTipo);
+  const wv = ctx.measureText(valor).width;
+  const xt = x + r * 2 + Math.max(16, h * 0.24), lt = w - (xt - x) - wv - 20;
+  texto(ctx, m.p.n, xt, cy - h * 0.04, { peso: 700, tam: tNome, larg: lt });
+  texto(ctx, detalhe(m, chega), xt, cy + tSub + h * 0.06, { peso: 500, tam: tSub, cor: "rgba(255,255,255,.68)", larg: lt });
+  texto(ctx, valor, x + w, cy + tValor * 0.34, { peso: destaque ? 800 : 600, tam: destaque ? tValor : tTipo, cor: destaque ? "#fff" : "rgba(255,255,255,.72)", alinhar: "right" });
+}
+
+function pintarTitulo(ctx, tit, n, cor, x, y, w, total) {
+  ctx.beginPath();
+  ctx.arc(x + 9, y + 26, 9, 0, Math.PI * 2);
+  ctx.fillStyle = cor;
+  ctx.fill();
+  texto(ctx, `${tit} (${n})`, x + 28, y + 34, { peso: 800, tam: 26, cor: "rgba(255,255,255,.9)", espaco: 1.5 });
+  if (total) texto(ctx, total, x + w, y + 34, { peso: 700, tam: 22, cor: "rgba(255,255,255,.7)", alinhar: "right" });
+}
+
+// Desenha uma lista (título + linhas) a partir de y, com no máximo "cabem" linhas; devolve a altura usada
+function pintarLista(ctx, lista, fotos, { tit, cor, total, chega }, x, y, w, h, cabem) {
+  pintarTitulo(ctx, tit, lista.length, cor, x, y, w, total);
+  let yy = y + TITULO;
+  if (!lista.length) {
+    texto(ctx, "Ninguém", x, yy + 34, { peso: 600, tam: 24, cor: "rgba(255,255,255,.5)" });
+    return TITULO + h;
+  }
+  const mostrar = lista.length > cabem ? Math.max(0, cabem - 1) : lista.length;
+  lista.slice(0, mostrar).forEach((m, j) => {
+    if (j) { ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(x, yy, w, 1.5); }
+    pintarLinha(ctx, m, fotos[j], x, yy, w, h, chega);
+    yy += h;
+  });
+  if (lista.length > mostrar) { texto(ctx, `+ ${lista.length - mostrar} outros`, x, yy + h / 2 + 8, { peso: 600, tam: 23, cor: "rgba(255,255,255,.62)" }); yy += h; }
+  return yy - y;
+}
+
+export async function desenharMovimentos(dados, formato = "feed", { site = window.location.host } = {}) {
+  const F = FORMATOS[formato] || FORMATOS.feed, Lo = LAYOUT[formato] || LAYOUT.feed;
+  const t = novaTela(F);
+  if (!t) return null;
+  const { tela, ctx } = t;
+  const { clube, chegam, saem } = dados;
+  const W = F.w, H = F.h, pad = Lo.pad, larg = W - pad * 2;
+
+  // Espaço para as listas: do fim do cabeçalho até a faixa de números (acima do rodapé)
+  const numsH = 112, yNums = Lo.rodape - 46 - 28 - numsH;
+  const y0 = Lo.topo + 196, alt = yNums - 24 - y0;
+  const nc = Math.max(1, chegam.length), ns = Math.max(1, saem.length);
+  // Uma coluna: as duas listas uma embaixo da outra
+  const hUma = Math.min(LINHA_MAX, (alt - TITULO * 2 - 20) / (nc + ns));
+  const umaColuna = hUma >= UMA_COLUNA_MIN;
+  const colW = umaColuna ? larg : (larg - 36) / 2;
+  const h = umaColuna ? hUma : Math.max(LINHA_MIN, Math.min(LINHA_MAX, (alt - TITULO) / Math.max(nc, ns)));
+  const cabem = umaColuna ? Infinity : Math.floor((alt - TITULO) / h);
+  const visiveis = (l) => (l.length > cabem ? l.slice(0, Math.max(0, cabem - 1)) : l);
+
+  const [escudo, fotosC, fotosS] = await Promise.all([
+    carregarEscudo(clube), carregarFotos(visiveis(chegam).map((m) => m.p)), carregarFotos(visiveis(saem).map((m) => m.p)), esperarFontes(),
+  ]);
+  const base = pintarFundo(ctx, clube, escudo, W, H);
+  pintarCabecalho(ctx, dados, escudo, Lo, W, ["Chegam e saem", dados.nomePlano].filter(Boolean).join(" · "));
+
+  const gastos = dados.compras ? "−" + dinheiro(dados.compras) : "", vendas = dados.vendas ? "+" + dinheiro(dados.vendas) : "";
+  const listaC = { tit: "CHEGAM", cor: VERDE, total: gastos, chega: true };
+  const listaS = { tit: "SAEM", cor: VERMELHO, total: vendas, chega: false };
+  if (umaColuna) {
+    const usada = pintarLista(ctx, chegam, fotosC, listaC, pad, y0, larg, h, Infinity);
+    pintarLista(ctx, saem, fotosS, listaS, pad, y0 + usada + 20, larg, h, Infinity);
+  } else {
+    pintarLista(ctx, chegam, fotosC, listaC, pad, y0, colW, h, cabem);
+    pintarLista(ctx, saem, fotosS, listaS, pad + colW + 36, y0, colW, h, cabem);
+    ctx.fillStyle = "rgba(255,255,255,.1)";
+    ctx.fillRect(pad + colW + 17, y0 + 8, 2, alt - 8);
+  }
+
+  pintarNumeros(ctx, [
+    ["CONTRATAÇÕES", dados.compras ? "−" + dinheiro(dados.compras) : dinheiro(0), `${chegam.length} ${chegam.length === 1 ? "chega" : "chegam"}`, null],
+    ["VENDAS", dados.vendas ? "+" + dinheiro(dados.vendas) : dinheiro(0), `${saem.length} ${saem.length === 1 ? "sai" : "saem"}`, null],
+    ["CAIXA FINAL", dinheiro(dados.caixa), "no fim do plano", null, dados.caixa < 0 ? VERMELHO : null],
+  ], pad, yNums, larg, numsH);
+
+  pintarRodape(ctx, base, Lo, W, site);
+  return tela;
+}
+
+// As duas imagens que o painel oferece
+export const TIPOS_IMAGEM = {
+  time: { nome: "Time", desenhar: desenharPlano, arquivo: "time" },
+  mov: { nome: "Chegam e saem", desenhar: desenharMovimentos, arquivo: "chegam-e-saem" },
+};
 
 export function paraBlob(tela) {
   return new Promise((ok, falha) => {

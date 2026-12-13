@@ -158,4 +158,11 @@ test("cartão do plano: titulares com 'novo', chegam e saem (melhores primeiro) 
   expect(d.forca.depois).toBeGreaterThan(60);
   expect(d.jogadores).toBe(elencoAtual(p).length);
   expect(typeof d.caixa).toBe("number");
+  // Para a imagem "Chegam e saem": clube de origem e os totais de dinheiro
+  const deFora = d.chegam.filter((m) => !String(m.p.id).startsWith("NOVO"));
+  deFora.forEach((m) => expect(m.de).toBe(D.CL[m.p.club].n));
+  expect(d.chegam.find((m) => String(m.p.id).startsWith("NOVO")).de).toBeNull(); // criado: sem clube de origem
+  expect(d.compras).toBeCloseTo(7.5 + 0.4, 5);   // compras pagas (empréstimo e livre não custam)
+  expect(d.vendas).toBeCloseTo(12.3, 5);
+  expect(d.caixa).toBeCloseTo(80.5 + 12.3 - 7.9, 5);
 });

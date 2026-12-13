@@ -1,10 +1,11 @@
 // Painel "Compartilhar plano": o link do plano e a imagem para redes sociais (Feed 4:5 ou Stories 9:16).
+// Duas imagens: "Time" (campinho, números e os primeiros que chegam/saem) e "Chegam e saem" (todos, com valores).
 // O link leva o plano inteiro no endereço (logica/compartilhar.js); a imagem é desenhada num canvas
 // (logica/imagemPlano.js) e pode ser baixada ou enviada pelo menu de compartilhar do celular.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { D } from "../../logica/dados.js";
 import { dadosDoCartao, linkDoPlano } from "../../logica/compartilhar.js";
-import { FORMATOS, desenharPlano, paraBlob } from "../../logica/imagemPlano.js";
+import { FORMATOS, TIPOS_IMAGEM, paraBlob } from "../../logica/imagemPlano.js";
 import { nomeDoPlano } from "../../logica/planos.js";
 import { norm } from "../../logica/formato.js";
 import { Cabecalho } from "../Painel.jsx";
@@ -38,32 +39,35 @@ export default function PainelCompartilhar({ app }) {
 
   // ---------- imagem ----------
   const [formato, setFormato] = useState("feed");
+  const [tipo, setTipo] = useState("time"); // "time" ou "mov" (chegam e saem)
+  const T = TIPOS_IMAGEM[tipo];
+  const nomeArquivo = `${arquivo}-${T.arquivo}-${formato}.png`;
   const [img, setImg] = useState({ estado: "desenhando", url: null, arq: null });
   useEffect(() => {
     let vivo = true, url = null;
     setImg((x) => ({ ...x, estado: "desenhando" }));
     (async () => {
       try {
-        const tela = await desenharPlano(dados, formato);
+        const tela = await T.desenhar(dados, formato);
         if (!vivo) return;
         if (!tela) return setImg({ estado: "sem-canvas", url: null, arq: null });
         const blob = await paraBlob(tela);
         if (!vivo) return;
         url = URL.createObjectURL(blob);
-        const arq = typeof File === "function" ? new File([blob], `${arquivo}-${formato}.png`, { type: "image/png" }) : null;
+        const arq = typeof File === "function" ? new File([blob], nomeArquivo, { type: "image/png" }) : null;
         setImg({ estado: "pronta", url, arq });
       } catch (e) {
         if (vivo) setImg({ estado: "erro", url: null, arq: null });
       }
     })();
     return () => { vivo = false; if (url) URL.revokeObjectURL(url); };
-  }, [dados, formato, arquivo]);
+  }, [dados, formato, T, nomeArquivo]);
 
   const baixar = () => {
     if (!img.url) return;
     const a = document.createElement("a");
     a.href = img.url;
-    a.download = `${arquivo}-${formato}.png`;
+    a.download = nomeArquivo;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -89,8 +93,13 @@ export default function PainelCompartilhar({ app }) {
       </section>
 
       <section className="comp-sec" aria-labelledby="comp-img-tit">
+        <h4 id="comp-img-tit">Imagem para redes sociais</h4>
         <div className="comp-img-cab">
-          <h4 id="comp-img-tit">Imagem para redes sociais</h4>
+          <div className="seg" role="group" aria-label="O que a imagem mostra">
+            {Object.entries(TIPOS_IMAGEM).map(([k, x]) => (
+              <button key={k} id={"img-tipo-" + k} aria-pressed={tipo === k} onClick={() => setTipo(k)}>{x.nome}</button>
+            ))}
+          </div>
           <div className="seg" role="group" aria-label="Formato da imagem">
             {Object.entries(FORMATOS).map(([k, f]) => (
               <button key={k} id={"img-" + k} aria-pressed={formato === k} onClick={() => setFormato(k)}>{f.nome} <span className="mute">{f.sub}</span></button>
@@ -98,7 +107,7 @@ export default function PainelCompartilhar({ app }) {
           </div>
         </div>
         <div className={"comp-previa comp-" + formato + (img.estado === "desenhando" ? " carregando" : "")} style={{ aspectRatio: `${F.w} / ${F.h}` }}>
-          {img.url && <img id="img-previa" src={img.url} alt={`Imagem do plano do ${c.n} (${F.nome})`} />}
+          {img.url && <img id="img-previa" src={img.url} alt={`Imagem do plano do ${c.n}: ${T.nome} (${F.nome})`} />}
           {img.estado === "desenhando" && <span className="comp-msg">Desenhando a imagem…</span>}
           {img.estado === "sem-canvas" && <span className="comp-msg">Este navegador não consegue desenhar a imagem. O link funciona normalmente.</span>}
           {img.estado === "erro" && <span className="comp-msg">Não deu para gerar a imagem. Tente de novo em outro formato.</span>}
@@ -111,7 +120,10 @@ export default function PainelCompartilhar({ app }) {
             <button className="btn" id="copiar-link-2" onClick={copiarLink}>Copiar link</button>
           )}
         </div>
-        <p className="mute comp-nota">{F.w}×{F.h} px, em PNG. Dica: poste a imagem e coloque o link na legenda ou na bio.</p>
+        <p className="mute comp-nota">
+          {tipo === "time" ? "O time titular, os números do plano e os primeiros que chegam e saem." : "Todos que chegam e saem, com os valores e o caixa."}
+          {" "}{F.w}×{F.h} px, em PNG. Dica: poste as duas imagens juntas (carrossel) e coloque o link na legenda.
+        </p>
       </section>
     </>
   );

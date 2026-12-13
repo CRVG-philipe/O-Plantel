@@ -1589,6 +1589,11 @@ test("compartilhar plano: link e imagem; quem abre o link vê o plano e salva um
     expect(document.querySelector("#baixar-imagem").disabled).toBe(true);
     clique(document.querySelector("#img-stories"));
     expect(document.querySelector("#img-stories").getAttribute("aria-pressed")).toBe("true");
+    // Duas imagens: "Time" (padrão) e "Chegam e saem" (todos que chegam e saem)
+    expect(document.querySelector("#img-tipo-time").getAttribute("aria-pressed")).toBe("true");
+    clique(document.querySelector("#img-tipo-mov"));
+    expect(document.querySelector("#img-tipo-mov").getAttribute("aria-pressed")).toBe("true");
+    expect(painel().textContent).toContain("Todos que chegam e saem");
     cleanup();
 
     // Outra pessoa (navegador sem planos) abre o link

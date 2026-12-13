@@ -207,13 +207,15 @@ export function dadosDoCartao(plano, { nomePlano = "", criterio = "v" } = {}) {
     return { vaga, x, y, p, novo: !!p && (vieram.has(p.id) || !doClube.has(p.id)) };
   });
   const porQualidade = (a, b) => (b.p.ovr ?? 0) - (a.p.ovr ?? 0) || (b.p.v || 0) - (a.p.v || 0);
+  // "de" = clube de onde o jogador vem (jogador criado não tem)
+  const origem = (p) => (p && p.club !== k && D.CL[p.club] ? D.CL[p.club].n : null);
   const chegam = [
-    ...plano.ins.map((m) => ({ p: jogador(plano, m.id), tipo: m.type, fee: m.fee })).filter((m) => m.p),
+    ...plano.ins.map((m) => { const p = jogador(plano, m.id); return { p, tipo: m.type, fee: m.fee, de: origem(p) }; }).filter((m) => m.p),
     ...voltam(plano).map((m) => ({ p: m.p, tipo: "volta", fee: null })),
   ].sort(porQualidade);
   const saem = [
     ...saidas(plano).filter((m) => m.p).map((m) => ({ p: m.p, tipo: m.x.s, fee: m.x.fee })),
-    ...vendidosFora(plano).map((m) => ({ p: m.p, tipo: "vende", fee: m.x.fee })),
+    ...vendidosFora(plano).map((m) => ({ p: m.p, tipo: "vende", fee: m.x.fee, foraEmprestado: true })),
     ...devolvidos(plano).map((m) => ({ p: m.p, tipo: "devolve", fee: null })),
   ].sort(porQualidade);
   const sq = elencoAtual(plano).filter(Boolean);
@@ -221,7 +223,7 @@ export function dadosDoCartao(plano, { nomePlano = "", criterio = "v" } = {}) {
   return {
     k, clube: c, liga: L, temporada: L.plan, nomePlano, formacao: plano.form, vagas, chegam, saem,
     forca: { antes: antes?.media ?? null, depois: depois?.media ?? null },
-    caixa: calcularDinheiro(plano).caixa,
+    ...(({ caixa, vendas, compras }) => ({ caixa, vendas, compras }))(calcularDinheiro(plano)),
     valor: sq.reduce((s, p) => s + (p.v || 0), 0),
     idade: sq.length ? sq.reduce((s, p) => s + (p.a || 0), 0) / sq.length : null,
     jogadores: sq.length,
