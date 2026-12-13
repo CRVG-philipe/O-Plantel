@@ -2,7 +2,7 @@
 // resultado); o resto é preenchido em volta, coerente com a força dos times, com uma semente própria ("lances"):
 // o mesmo jogo tem sempre a mesma narração, e nada disso muda o resultado.
 //   Lances: finalização para fora, defesa do goleiro, bola na trave, escanteio, falta perigosa e impedimento
-//           (8 a 14 por jogo), mais os cartões amarelos, as substituições, o intervalo e o fim de jogo.
+//           (8 a 14 por jogo), mais os cartões amarelos, as expulsões, as substituições, o intervalo e o fim de jogo.
 //   Gols: o tipo (cabeça, chute de fora da área, pênalti, contra-ataque, rebote, finalização na área, chute cruzado)
 //         depende da posição do autor; pênalti só em gol sem assistência.
 //   Acréscimos: 1 a 4 minutos no 1º tempo e 2 a 6 no 2º (alguns lances caem neles).
@@ -71,6 +71,23 @@ export const FRASES = {
     "Amarelo para {a}, que chegou atrasado na dividida.",
     "{a} puxa a camisa do adversário: cartão amarelo.",
     "O árbitro mostra o amarelo para {a} por retardar o jogo.",
+  ],
+  // Expulsões (13/12/2026): segundo amarelo e vermelho direto. {t} = o time que fica com um a menos
+  vermelho2: [
+    "Segundo amarelo para {a}! Ele está expulso e o {t} fica com um a menos.",
+    "{a} faz mais uma falta, leva o segundo amarelo e vai para o chuveiro mais cedo.",
+    "Amarelo e vermelho para {a}! O {t} vai jogar com dez.",
+    "{a} já tinha amarelo e chega atrasado de novo: expulso!",
+    "O árbitro não perdoa: segundo amarelo para {a}, que deixa o campo.",
+    "{a} reclama, leva o segundo amarelo e está fora do jogo. O {t} perde um jogador.",
+  ],
+  vermelho: [
+    "Cartão vermelho direto para {a}! Entrada violenta e o {t} fica com dez.",
+    "{a} acerta o adversário por trás e é expulso direto!",
+    "Vermelho! {a} para um ataque claro com falta como último homem.",
+    "{a} perde a cabeça e recebe o vermelho direto. O {t} vai jogar com um a menos.",
+    "Expulsão! {a} entra com a sola e o árbitro mostra o vermelho.",
+    "Depois de revisar o lance no VAR, o árbitro expulsa {a}.",
   ],
   sub: [
     "Substituição no {t}: entra {e}, sai {s}.",
@@ -187,7 +204,7 @@ const CHANCES = [["fora", 0.45], ["defesa", 0.35], ["trave", 0.2]];
 const sortear = (rng, lista) => lista[sortearIndice(rng, lista.map((x) => x[1]))][0];
 const frase = (rng, tipo, v) => FRASES[tipo][Math.floor(rng() * FRASES[tipo].length)].replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 // Ordem dos lances no mesmo instante
-const ORDEM = { marco: 0, chance: 1, escanteio: 1, falta: 1, impedimento: 1, cartao: 2, sub: 3, gol: 4 };
+const ORDEM = { marco: 0, chance: 1, escanteio: 1, falta: 1, impedimento: 1, cartao: 2, vermelho: 2, sub: 3, gol: 4 };
 
 // jogo = [casa, fora, gc, gf, eventos, subs?, cartoes?]; times = [time casa, time fora] (onze/banco/forca, como no motor);
 // jogador(id) = o jogador (D.BYID ou jogador criado); nomeTime(k). Devolve { lances, acrescimos: [1º, 2º], base }.
@@ -197,10 +214,13 @@ export function narrarJogo(rng, jogo, times, jogador, nomeTime) {
   const nomeP = (id) => { const p = id && jogador(id); return p ? short(p.n) : "—"; };
   const acrescimos = [1 + Math.floor(rng() * 4), 2 + Math.floor(rng() * 5)];
   const instante = (min, acr = 0) => min + acr / 10;
-  // Quem está em campo em cada minuto (titulares e quem entrou)
+  // Expulsos (cartão do tipo 2 ou 3) e o minuto: depois disso, não aparecem mais nos lances
+  const expulsos = new Map((cartoesSalvos || []).filter((x) => x[3] >= 2).map((x) => [x[2], x[0]]));
+  // Quem está em campo em cada minuto (titulares e quem entrou, menos os expulsos)
   const emCampo = (lado, min) => {
     const s = subs.filter((x) => x[1] === lado && x[0] < min);
     const saiu = new Set(s.map((x) => x[2]));
+    for (const [id, m] of expulsos) if (m < min) saiu.add(id);
     return [...times[lado].onze.map((x) => x.p).filter((p) => p && !saiu.has(p.id)), ...s.map((x) => jogador(x[3]))].filter(Boolean);
   };
   const goleiro = (lado, min) => emCampo(lado, min).find((p) => p.pos === "GOL");
@@ -224,7 +244,11 @@ export function narrarJogo(rng, jogo, times, jogador, nomeTime) {
     const min = 1 + Math.floor(rng() * 90), p = quem(lado, min, PESO_CARTAO);
     return p ? [min, lado, p.id] : null;
   }).filter(Boolean));
-  for (const [min, lado, id] of cartoes) lances.push({ min, acr: 0, tipo: "cartao", lado, autor: id, txt: frase(rng, "cartao", { a: nomeP(id) }) });
+  for (const [min, lado, id, tipo = 1] of cartoes) {
+    if (tipo === 1) { lances.push({ min, acr: 0, tipo: "cartao", lado, autor: id, txt: frase(rng, "cartao", { a: nomeP(id) }) }); continue; }
+    // Expulsão: segundo amarelo (2) ou vermelho direto (3)
+    lances.push({ min, acr: 0, tipo: "vermelho", segundo: tipo === 2, lado, autor: id, txt: frase(rng, tipo === 2 ? "vermelho2" : "vermelho", { a: nomeP(id), t: nomeTime(lado ? f : c) }) });
+  }
 
   // Lances que não viraram gol: 8 a 14, divididos pela força (o mais forte ataca mais; o mandante um pouco mais)
   const d = comprimir((times[0].forca || 70) - (times[1].forca || 70));
@@ -279,7 +303,7 @@ export function narrarPenaltis(rng, pen, jogador, nomeTime, casa, fora, goleiro)
 // Estatísticas até o instante t (inclusive), contadas a partir dos lances: { posse, final, alvo, esc, faltas, cartoes }
 // (cada uma [casa, fora]). Falta perigosa a favor de um time é falta do outro; cada amarelo também é uma falta.
 export function estatisticasAte(narr, t = Infinity) {
-  const s = { posse: narr.base.posse, final: [0, 0], alvo: [0, 0], esc: [0, 0], faltas: [0, 0], cartoes: [0, 0] };
+  const s = { posse: narr.base.posse, final: [0, 0], alvo: [0, 0], esc: [0, 0], faltas: [0, 0], cartoes: [0, 0], vermelhos: [0, 0] };
   const fracao = Math.min(1, Math.max(0, t / 90));
   s.faltas = narr.base.faltas.map((x) => Math.round(x * fracao));
   for (const x of narr.lances) {
@@ -290,6 +314,7 @@ export function estatisticasAte(narr, t = Infinity) {
     if (x.tipo === "escanteio" || x.esc) s.esc[l]++;
     if (x.tipo === "falta") s.faltas[1 - l]++;
     if (x.tipo === "cartao") { s.cartoes[l]++; s.faltas[l]++; }
+    if (x.tipo === "vermelho") { s.cartoes[l]++; s.vermelhos[l]++; s.faltas[l]++; }
   }
   return s;
 }

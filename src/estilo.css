@@ -1156,3 +1156,11 @@ button.sim-jogo-linha:not(:disabled):hover{background:var(--sf2)}
 .ami-melhor small{font-size:12.5px;color:var(--mute)}
 .ami-melhor .nota{font-size:15px;padding:4px 8px}
 @media (prefers-reduced-motion:reduce){.ferr-card,.cmp-lado{transition:none}}
+
+/* ---------- Expulsões (13/12/2026) ---------- */
+.av-cartao-vermelho{display:inline-block;width:9px;height:12px;border-radius:2px;background:#e03131;vertical-align:-1px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.av-vermelhos{display:flex;gap:3px;justify-content:center;margin-top:-2px}
+.av-vermelhos i{display:block;width:9px;height:13px;border-radius:2px;background:#e03131;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
+.av-ev.av-vermelho{background:color-mix(in srgb,#e03131 9%,transparent)}
+.ami-expulsos{margin-top:2px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}
+.sim-gols .sim-expulsos{margin-top:4px}

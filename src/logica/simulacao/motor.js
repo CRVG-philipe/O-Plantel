@@ -42,6 +42,10 @@ export function calcularForca(onze, banco) {
 //    dois, o que deixa os placares mais "parecidos" (mais empates realistas, menos placares abertos).
 // 5. Jogo em 6 blocos de 15 minutos (cada um com 1/6 dos λ). Controle de jogo: quando um time abre 3 gols de vantagem,
 //    o λ dele cai CONTROLE[0] (45%) e o do adversário sobe CONTROLE[1] (10%) no resto da partida.
+// 6. Expulsões (13/12/2026): cada time leva Poisson(VERMELHO.POR_TIME) cartões vermelhos (no máximo 2), num minuto
+//    sorteado. Do minuto da expulsão em diante, o λ de quem ficou com um a menos é multiplicado por VERMELHO.PROPRIO e o
+//    do adversário por VERMELHO.ADVERSARIO (os blocos são cortados no minuto do cartão). Quem foi expulso e se foi o
+//    segundo amarelo ou o vermelho direto é decidido em jogarPartida.
 // Calibração: testes/simulacao.test.js e a página escondida ?debug-motor (calibracao.js), 1.000 Brasileirões.
 // Recalibrado em 23/11/2026 (noite) para os times superiores serem mais regulares: menos "forma do dia" (0,7), mais peso
 // para diferenças pequenas e médias (K 0,095) e mais compressão nas grandes (escala 5, para não voltar a goleada).
@@ -51,6 +55,9 @@ export function calcularForca(onze, banco) {
 // Versão anterior (mesmo dia): RUIDO 1,5, ESCALA 7, K 0,063, BASE 1,41/1,02, COMUM 0,1.
 export const MOTOR = { RUIDO: 0.7, ESCALA: 5, K: 0.095, BASE_CASA: 1.37, BASE_FORA: 0.98, BASE_NEUTRO: 1.175, COMUM: 0.15, TETO: 3.2, PISO: 0.15, CONTROLE: [0.55, 1.1] };
 const BLOCOS = 6;
+// Expulsões: média de vermelhos por time no jogo (~0,22 por jogo somando os dois, como nas ligas principais) e o efeito
+// de jogar com um a menos (λ do time × 0,72; do adversário × 1,22) a partir do minuto do cartão
+export const VERMELHO = { POR_TIME: 0.11, PROPRIO: 0.72, ADVERSARIO: 1.22 };
 const limitar = (l) => Math.min(MOTOR.TETO, Math.max(MOTOR.PISO, l));
 export const comprimir = (d) => MOTOR.ESCALA * Math.tanh(d / MOTOR.ESCALA);
 // λ sem a forma do dia (Fc e Ff já podem vir com ela)
@@ -59,29 +66,53 @@ export function lambdas(Fc, Ff, neutro = false) {
   if (neutro) return [limitar(MOTOR.BASE_NEUTRO * Math.exp(K * d)), limitar(MOTOR.BASE_NEUTRO * Math.exp(-K * d))];
   return [limitar(MOTOR.BASE_CASA * Math.exp(K * d)), limitar(MOTOR.BASE_FORA * Math.exp(-K * d))];
 }
-// O jogo em blocos de 15 minutos. comMinutos = true também sorteia o minuto de cada gol: { gc, gf, gols: [[minuto, lado]] }
+// O jogo em blocos de 15 minutos. comMinutos = true também sorteia o minuto de cada gol.
+// Devolve { gc, gf, gols: [[minuto, lado]] (com comMinutos), vermelhos: [[minuto, lado]] }
 export function jogarBlocos(rng, Fc, Ff, neutro = false, comMinutos = false) {
   const fc = Fc + MOTOR.RUIDO * normal(rng), ff = Ff + MOTOR.RUIDO * normal(rng);
   const [lc, lf] = lambdas(fc, ff, neutro);
   const comum = Math.min(MOTOR.COMUM, lc - 0.05, lf - 0.05);
   let pc = lc - comum, pf = lf - comum, gc = 0, gf = 0, freio = 0;
   const gols = comMinutos ? [] : null;
+  // Expulsões do jogo (minuto 1 a 89; quem foi expulso é escolhido depois)
+  const vermelhos = [];
+  for (const lado of [0, 1]) {
+    const n = Math.min(2, poisson(rng, VERMELHO.POR_TIME));
+    for (let i = 0; i < n; i++) vermelhos.push([1 + Math.floor(rng() * 89), lado]);
+  }
+  vermelhos.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   for (let b = 0; b < BLOCOS; b++) {
     // Controle de jogo: quem abre 3 gols tira o pé (uma vez só, no resto da partida)
     if (!freio && Math.abs(gc - gf) >= 3) {
       freio = gc > gf ? 1 : 2;
       if (freio === 1) { pc *= MOTOR.CONTROLE[0]; pf *= MOTOR.CONTROLE[1]; } else { pf *= MOTOR.CONTROLE[0]; pc *= MOTOR.CONTROLE[1]; }
     }
-    const x = poisson(rng, pc / BLOCOS), y = poisson(rng, pf / BLOCOS), z = comum > 0 ? poisson(rng, comum / BLOCOS) : 0;
-    if (comMinutos) {
-      const min = () => b * 15 + 1 + Math.floor(rng() * 15);
-      for (let i = 0; i < x + z; i++) gols.push([min(), 0]);
-      for (let i = 0; i < y + z; i++) gols.push([min(), 1]);
+    // O bloco é cortado nos minutos das expulsões que caem nele: cada pedaço tem a sua parte dos λ
+    const ini = b * 15, fim = ini + 15;
+    const cortes = vermelhos.filter(([m]) => m > ini && m < fim);
+    let de = ini;
+    for (let c = 0; c <= cortes.length; c++) {
+      const ate = c < cortes.length ? cortes[c][0] : fim, frac = (ate - de) / 15;
+      if (frac > 0) {
+        const x = poisson(rng, (pc / BLOCOS) * frac), y = poisson(rng, (pf / BLOCOS) * frac), z = comum > 0 ? poisson(rng, (comum / BLOCOS) * frac) : 0;
+        if (comMinutos) {
+          const min = () => de + 1 + Math.floor(rng() * (ate - de));
+          for (let i = 0; i < x + z; i++) gols.push([min(), 0]);
+          for (let i = 0; i < y + z; i++) gols.push([min(), 1]);
+        }
+        gc += x + z; gf += y + z;
+      }
+      // Expulsão: quem ficou com um a menos ataca menos e defende pior no resto do jogo
+      if (c < cortes.length) {
+        if (cortes[c][1] === 0) { pc *= VERMELHO.PROPRIO; pf *= VERMELHO.ADVERSARIO; } else { pf *= VERMELHO.PROPRIO; pc *= VERMELHO.ADVERSARIO; }
+      }
+      de = ate;
     }
-    gc += x + z; gf += y + z;
+    // Expulsão exatamente no limite do bloco (minuto 15, 30...): vale a partir do bloco seguinte
+    for (const [m, lado] of vermelhos) if (m === fim) { if (lado === 0) { pc *= VERMELHO.PROPRIO; pf *= VERMELHO.ADVERSARIO; } else { pf *= VERMELHO.PROPRIO; pc *= VERMELHO.ADVERSARIO; } }
   }
   if (comMinutos) gols.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { gc, gf, gols };
+  return { gc, gf, gols, vermelhos };
 }
 export function sortearPlacar(rng, Fc, Ff, neutro = false) {
   const { gc, gf } = jogarBlocos(rng, Fc, Ff, neutro);
@@ -103,14 +134,15 @@ export const podeEntrar = (vaga, pos) => { const n = nivel(vaga, pos); return n 
 
 // Nota do jogo (6,0 a 9,5): 6,6 + vitória +0,3 / derrota −0,3 + 0,8 por gol + 0,5 por assistência
 // + 0,4 para goleiro e defensor sem sofrer gol − 0,2 por amarelo + a forma do jogador no dia (até ±0,3).
+// Expulso: −1,0 e a nota pode ir até 5,0.
 function nota(x, saldo, sofridos) {
-  let n = 6.6 + (saldo > 0 ? 0.3 : saldo < 0 ? -0.3 : 0) + 0.8 * x.g + 0.5 * x.a - 0.2 * x.am + x.forma;
+  let n = 6.6 + (saldo > 0 ? 0.3 : saldo < 0 ? -0.3 : 0) + 0.8 * x.g + 0.5 * x.a - 0.2 * Math.min(1, x.am) + x.forma - (x.exp ? 1 : 0);
   const setor = SETOR[x.p.pos];
   if ((setor === "gol" || setor === "def") && sofridos === 0) n += 0.4;
-  return Math.round(Math.min(9.5, Math.max(6, n)) * 10) / 10;
+  return Math.round(Math.min(9.5, Math.max(x.exp ? 5 : 6, n)) * 10) / 10;
 }
 // Nota parcial (para decidir quem sai): a mesma conta com o placar do momento
-const notaParcial = (x, saldo) => 6.6 + (saldo > 0 ? 0.3 : saldo < 0 ? -0.3 : 0) + 0.8 * x.g + 0.5 * x.a - 0.2 * x.am + x.forma;
+const notaParcial = (x, saldo) => 6.6 + (saldo > 0 ? 0.3 : saldo < 0 ? -0.3 : 0) + 0.8 * x.g + 0.5 * x.a - 0.2 * Math.min(1, x.am) + x.forma;
 
 // Paradas para substituição de um time (minutos), decididas com o placar já sorteado (gols = [[minuto, lado]]):
 // até 3 paradas + intervalo; a 1ª entre 55' e 65', as outras entre 65' e 85'. Time perdendo troca mais cedo
@@ -129,7 +161,11 @@ function paradasDo(rng, lado, gols) {
 
 // Jogo completo. Devolve { gc, gf, eventos: [[minuto, lado (0 casa, 1 fora), id do autor, id da assistência]],
 // jogadores: [[id, lado, gols, assistências, nota]], subs: [[minuto, lado, id de quem sai, id de quem entra]],
-// cartoes: [[minuto, lado, id]] }.
+// cartoes: [[minuto, lado, id, tipo]] } (tipo 1 = amarelo, 2 = segundo amarelo (expulso), 3 = vermelho direto).
+// Expulsões: o minuto vem do jogarBlocos; o expulso é, em 55% das vezes, alguém que já tinha amarelo (segundo amarelo)
+// e, nas outras (ou se ninguém tinha amarelo), um vermelho direto (peso da posição; goleiro raramente). Quem é expulso
+// deixa o campo sem substituto. Goleiro expulso: se ainda houver troca e goleiro no banco, ele entra no lugar de um
+// jogador de linha (o time continua com um a menos).
 // O placar e os minutos dos gols vêm do jogo em blocos (jogarBlocos); o resto é decidido em ordem de minuto: cada gol
 // é de alguém em campo, cada cartão também, e as trocas olham o placar, os cartões e as notas daquele momento.
 // Substituições: quem entra ocupa a vaga de quem sai e precisa ser "ideal" ou "boa" nela (sem reserva assim, não troca);
@@ -137,7 +173,7 @@ function paradasDo(rng, lado, gols) {
 // amarelo, depois a menor nota parcial, depois o mais velho (cansaço); nunca o goleiro. Perdendo: entra o mais ofensivo
 // compatível; ganhando por 2+: o mais defensivo compatível; senão, o de maior overall (ideal antes de boa).
 export function jogarPartida(rng, casa, fora, neutro = false) {
-  const { gc, gf, gols } = jogarBlocos(rng, casa.forca, fora.forca, neutro, true);
+  const { gc, gf, gols, vermelhos } = jogarBlocos(rng, casa.forca, fora.forca, neutro, true);
   const lados = [casa, fora].map((time) => ({
     time,
     campo: time.onze.map(({ vaga, p }, i) => (p ? { p, vaga, i, entra: 0, sai: 90, g: 0, a: 0, am: 0, forma: (rng() - 0.5) * 0.6 } : null)).filter(Boolean),
@@ -151,6 +187,7 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
     for (let c = 0; c < n; c++) linha.push({ m: 1 + Math.floor(rng() * 90), o: 2, tipo: "cartao", lado });
     paradasDo(rng, lado, gols).forEach((m, j) => linha.push({ m, o: 0, tipo: "parada", lado, j }));
   });
+  for (const [m, lado] of vermelhos) linha.push({ m, o: 3, tipo: "vermelho", lado });
   linha.sort((a, b) => a.m - b.m || a.o - b.o || a.lado - b.lado);
 
   const eventos = [], subs = [], cartoes = [];
@@ -171,11 +208,25 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
       placar[ev.lado]++;
       eventos.push([ev.m, ev.lado, autor ? autor.p.id : null, assist ? assist.p.id : null]);
     } else if (ev.tipo === "cartao") {
-      const cands = campo.filter((x) => x.am === 0); // segundo amarelo (expulsão) fica fora desta versão
+      // Só quem ainda está em campo depois deste minuto (quem acabou de ser substituído não leva cartão)
+      const cands = campo.filter((x) => x.am === 0 && (x.sai === 90 || x.sai > ev.m));
       const i = sortearIndice(rng, cands.map((x) => PESO_CARTAO[x.p.pos] ?? 1));
       if (i < 0) continue;
       cands[i].am = 1;
-      cartoes.push([ev.m, ev.lado, cands[i].p.id]);
+      cartoes.push([ev.m, ev.lado, cands[i].p.id, 1]);
+    } else if (ev.tipo === "vermelho") {
+      const ficam = campo.filter((x) => x.sai === 90 || x.sai > ev.m); // quem acabou de ser substituído não é expulso
+      const comAmarelo = ficam.filter((x) => x.am === 1);
+      const segundo = comAmarelo.length > 0 && rng() < 0.55;
+      const cands = segundo ? comAmarelo : ficam;
+      const i = sortearIndice(rng, cands.map((x) => (x.p.pos === "GOL" ? 0.15 : PESO_CARTAO[x.p.pos] ?? 1)));
+      if (i < 0) continue;
+      const x = cands[i];
+      x.am = segundo ? 2 : x.am;
+      x.exp = segundo ? 2 : 3;
+      x.sai = ev.m;
+      cartoes.push([ev.m, ev.lado, x.p.id, x.exp]);
+      if (x.p.pos === "GOL") trocarGoleiro(rng, L, ev.m, ev.lado, subs, placar[ev.lado] - placar[1 - ev.lado], x);
     } else {
       // Parada: 1 ou 2 trocas (até 5 no jogo)
       if (L.trocas >= MAX_TROCAS) continue;
@@ -197,6 +248,23 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
   });
   subs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   return { gc, gf, eventos, jogadores, subs, cartoes };
+}
+
+// Goleiro expulso: entra o goleiro do banco (ou o goleiro reserva do elenco, time.goleiroReserva) se ainda houver troca,
+// no lugar do jogador de linha com a menor nota parcial. Sem goleiro ou sem troca, um jogador de linha vai para o gol.
+function trocarGoleiro(rng, L, m, lado, subs, saldo, expulso) {
+  if (L.trocas >= MAX_TROCAS) return false;
+  const usados = new Set(L.campo.map((x) => x.p.id));
+  const reserva = L.time.goleiroReserva;
+  const gk = L.banco.find((p) => p.pos === "GOL" && !usados.has(p.id)) || (reserva && !usados.has(reserva.id) ? reserva : null);
+  if (!gk) return false;
+  const sai = L.campo.filter((x) => emCampo(x, m + 0.5) && x.p.pos !== "GOL").sort((a, b) => notaParcial(a, saldo) - notaParcial(b, saldo))[0];
+  if (!sai) return false;
+  sai.sai = m;
+  L.campo.push({ p: gk, vaga: expulso.vaga, i: expulso.i, entra: m, sai: 90, g: 0, a: 0, am: 0, forma: (rng() - 0.5) * 0.6 });
+  L.trocas++;
+  subs.push([m, lado, sai.p.id, gk.id]);
+  return true;
 }
 
 // Uma troca do time L no minuto m (saldo = gols do time − gols do adversário naquele momento). Devolve true se trocou.

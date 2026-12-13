@@ -956,20 +956,24 @@ function Jogos({ estado, total: totalLiga, k, plano, jogarAoVivo, comp = "liga" 
       {jogos && jogos.length > 0 && (
         <div className="card">
           {ordenados.map((j) => {
-            const [c, f, gc, gf, ev] = j, meu = c === k || f === k, id = c + f, ab = aberto === id || (meu && jogada && aberto === null);
+            // cartões: só os jogos do seu clube guardam (7º campo); tipo 2 ou 3 = expulsão
+            const [c, f, gc, gf, ev, , cart] = j, exp = (cart || []).filter((x) => x[3] >= 2), meu = c === k || f === k, id = c + f, ab = aberto === id || (meu && jogada && aberto === null);
             const pen = jogada ? penaltisDoJogo(estado, comp, r, jogos.indexOf(j)) : null;
             return (
               <div className={"sim-jogo" + (meu ? " meu" : "")} key={id} id={meu ? "sim-jogo-meu" : undefined}>
-                <button className="sim-jogo-linha" disabled={!jogada || !ev.length} aria-expanded={jogada ? ab : undefined} onClick={() => setAberto(ab ? "" : id)}>
+                <button className="sim-jogo-linha" disabled={!jogada || !(ev.length || exp.length)} aria-expanded={jogada ? ab : undefined} onClick={() => setAberto(ab ? "" : id)}>
                   <span className="c"><span className="sim-nome">{nomeClube(c)}</span><Escudo k={c} z={22} /></span>
                   <b className="num sim-placar-n">{jogada ? `${gc} × ${gf}` : "×"}</b>
                   <span className="f"><Escudo k={f} z={22} /><span className="sim-nome">{nomeClube(f)}</span></span>
                 </button>
                 {pen && <span className="sim-jogo-pen num">Pênaltis: {pen.placar[0]} × {pen.placar[1]} · passa o {nomeClube(pen.vence)}</span>}
-                {ab && ev.length > 0 && (
+                {ab && (ev.length > 0 || exp.length > 0) && (
                   <div className="sim-gols">
                     <ul>{ev.filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{e[0]}'</span> {nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>}</li>)}</ul>
                     <ul>{ev.filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>} <span className="num mute">{e[0]}'</span></li>)}</ul>
+                    {exp.length > 0 && [0, 1].map((lado) => (
+                      <ul key={"exp" + lado} className="sim-expulsos">{exp.filter((x) => x[1] === lado).map((x) => <li key={x[2]}>{lado ? <>{nomeJog(plano, x[2])} <i className="av-cartao-vermelho" aria-label="expulso"></i> <span className="num mute">{x[0]}'</span></> : <><span className="num mute">{x[0]}'</span> <i className="av-cartao-vermelho" aria-label="expulso"></i> {nomeJog(plano, x[2])}</>}</li>)}</ul>
+                    ))}
                   </div>
                 )}
               </div>

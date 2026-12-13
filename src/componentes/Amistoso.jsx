@@ -213,6 +213,15 @@ function FimDoJogo({ partida }) {
           <ul>{jogo[4].filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{e[0]}'</span> {nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>}</li>)}</ul>
           <ul className="b">{jogo[4].filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>} <span className="num mute">{e[0]}'</span></li>)}</ul>
         </div>
+        {(jogo[6] || []).some((c) => c[3] >= 2) && (
+          <div className="ami-gols ami-expulsos" id="ami-expulsos">
+            {[0, 1].map((lado) => (
+              <ul key={lado} className={lado ? "b" : ""}>
+                {jogo[6].filter((c) => c[1] === lado && c[3] >= 2).map((c) => <li key={c[2]}><i className="av-cartao-vermelho" aria-label="expulso"></i> {nome(c[2])} <span className="num mute">{c[0]}'{c[3] === 2 ? " (2º amarelo)" : ""}</span></li>)}
+              </ul>
+            ))}
+          </div>
+        )}
       </div>
 
       {melhor && melhor.p && (

@@ -122,7 +122,7 @@ Foi inspirado no reconstruindo.thefenomeno.com, mas **não deve copiá-lo**. O f
   - `testes/time.test.js`: compatibilidade de posição, reservas e escalar pelo valor ou pelo overall.
   - `testes/estrangeiros.test.js`: limite de estrangeiros (Brasileirão, Argentina, LaLiga, o filtro do Mercado e a dupla nacionalidade).
   - `testes/overall.test.js`: overall (Mbappé = 91), ajustes manuais (Fábio = 78, Thiago Mendes = 79), força do time, ordem Overall e o overall na recomendação.
-  - `testes/simulacao.test.js`: simulador da temporada (calendário, metas de calibração do motor com 1.000 Brasileirões, substituições, lance a lance, composição, semente, faixas, previsão e desempenho).
+  - `testes/simulacao.test.js`: simulador da temporada (calendário, metas de calibração do motor com 1.000 Brasileirões, substituições, expulsões, lance a lance, composição, semente, faixas, previsão e desempenho).
   - `testes/comparar.test.js`: comparar (lados, quem o plano contratou, números, previsão, jogadores) e amistosos (semente, mando, pênaltis, histórico, mesmo clube dos dois lados).
   - `testes/compartilhar.test.js`: link do plano (ida e volta, time criado, link alterado de propósito, tamanho) e os dados do cartão.
   - `testes/mercado.test.js`: janela da IA do simulador (caixa, no máximo 4 contratações, jogador repetido, jogadores do plano, regras do reforço, rivais, semente, interruptor desligado e tempo).
@@ -403,7 +403,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
     - Resumo: chegam, saem (com os emprestados vendidos), voltam de empréstimo, devolvidos e comprados (`#voltam`, `#devolvidos`, `#comprados`).
   - **Testes:** `testes/emprestimos.test.js` (regras) e o teste "empréstimos no Botafogo" em `app.test.jsx` (tela).
 - Simulador da temporada (versão 1, 22/11/2026; página própria, `componentes/Simulador.jsx`; lógica em `src/logica/simulacao/`):
-  - **O que simula:** a PRÓXIMA temporada da liga do clube aberto. Sem lesões ou suspensões. As copas entraram na etapa 2 e a janela da IA (contratações dos outros clubes) na etapa 3.
+  - **O que simula:** a PRÓXIMA temporada da liga do clube aberto. Com expulsões (13/12/2026); sem lesões (o Philipe não quer) e sem suspensão no jogo seguinte. As copas entraram na etapa 2 e a janela da IA (contratações dos outros clubes) na etapa 3.
     - Rótulo (`rotuloLiga`): o `rotulo` de `formatos-ligas.json` ("Brasileirão 2027", "Liga MX 2027/28", "MLS 2027 (Sprint Season)"). Sem ele, a regra antiga: `season` "2026" → "2027"; "26/27" → "2027/28".
     - **Versão 2, etapa 1 (22/11/2026): temporada atual real e formatos especiais** (ver os dois arquivos abaixo).
     - **Versão 2, etapa 2 (23/11/2026): copas** (ver "Copas", abaixo). 
@@ -449,7 +449,13 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
       - Histórico: a 1ª calibração do dia (forma 1,5, escala 7, K 0,063, último 28–38, diferença 38–52) deixava o mais forte abaixo do 6º em 17% das temporadas. Para os fortes serem mais regulares, as faixas do último e da diferença foram abertas (nos Brasileirões recentes o último costuma fazer 15–30 pontos). Em ligas com grande distância entre os times (LaLiga), a diferença de 4+ gols fica em ~3,4% e a diferença 1º − último em ~60 (as metas são do Brasileirão). **Para recalibrar:** mudar `MOTOR` em `motor.js` e conferir em `/debug-motor` (ou no teste).
     - **Gols, cartões e substituições** (`jogarPartida`): o jogo é processado em ordem de minuto (paradas para troca, gols, cartões).
       - Autor do gol: entre quem está em campo naquele minuto, com peso CA 5, SA 4, PE/PD 3,5, MEI 3, ME/MD 2,5, MC 1,5, VOL 1, LE/LD 0,8, ZAG 0,6, GOL 0, × (1 + gols/jogo da temporada atual) × (overall/75)². Assistência em 75% dos gols, entre os outros em campo: MEI 4, PE/PD 3,5, ME/MD 3, SA 3, MC 2,5, LE/LD 2, CA 2, VOL 1,2, ZAG 0,5, GOL 0,1.
-      - Cartões amarelos: Poisson de média 1,9 por time, num minuto sorteado, com peso por posição (`PESO_CARTAO`: VOL 1,6, ZAG 1,4, laterais 1,2...). Sem segundo amarelo/expulsão nesta versão.
+      - Cartões amarelos: Poisson de média 1,9 por time, num minuto sorteado, com peso por posição (`PESO_CARTAO`: VOL 1,6, ZAG 1,4, laterais 1,2...).
+      - **Expulsões** (13/12/2026; `VERMELHO` em `motor.js`): cada time leva Poisson(0,11) vermelhos (no máximo 2; ~0,22 por jogo somando os dois), num minuto sorteado de 1 a 89, dentro do `jogarBlocos`. Do minuto da expulsão em diante, o λ de quem ficou com um a menos × 0,72 e o do adversário × 1,22 (os blocos de 15 minutos são cortados no minuto do cartão). Vale também na previsão, nas projeções e na temporada rápida.
+        - Quem é expulso (`jogarPartida`): em 55% das vezes alguém que já tinha amarelo (segundo amarelo, tipo 2); senão, vermelho direto (tipo 3), com o peso da posição (goleiro raramente). Cartões = `[minuto, lado, id, tipo]` (1 = amarelo); saves antigos sem o tipo contam como amarelo.
+        - O expulso sai sem substituto (não faz gol, não leva outro cartão, não é substituído e não volta). Nota −1,0 (pode ir a 5,0). Quem acabou de ser substituído no mesmo minuto não recebe cartão.
+        - Goleiro expulso: se ainda houver troca, entra o goleiro do banco ou o `goleiroReserva` do elenco (`escalar.js`: o melhor goleiro fora do onze e do banco; não conta na força, porque os bancos de 7 quase nunca têm goleiro) no lugar do jogador de linha com a menor nota parcial (parada de emergência, fora das 3 paradas).
+        - Tela: lance "vermelho" no lance a lance (frases `vermelho2` e `vermelho` em `narracao.js`, ícone de cartão vermelho, linha destacada), cartõezinhos vermelhos embaixo do nome do time no placar (`.av-vermelhos`), "Expulsões" nas estatísticas do jogo (só quando há), expulsos no resumo do amistoso (`#ami-expulsos`) e nos detalhes do jogo do seu clube na aba Jogos (`.sim-expulsos`). O expulso não aparece mais nos lances depois do minuto da expulsão.
+        - Calibração: as metas do motor continuam dentro das faixas com as expulsões (teste com 1.000 Brasileirões).
       - **Substituições:** até 5 por time (`MAX_TROCAS`), em no máximo 3 paradas + o intervalo (46'). A 1ª parada entre 55' e 65' (perdendo: 55'–60'), as outras entre 65' e 85'; o intervalo é usado em 60% das vezes por quem está perdendo e 15% pelos outros.
       - Quem entra substitui um titular e ocupa a vaga dele (a formação não muda). Precisa ser "ideal" ou "boa" naquela vaga (`podeEntrar`, tabela de `compatibilidade.js`), nunca improvisado; sem reserva compatível, não troca.
       - Seu clube: primeiro os 2 reservas escolhidos para aquela vaga na aba Time, na ordem (`time.reservas[i]`, montado por `escalarPlano`).
@@ -551,12 +557,12 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
    - Fotos HD (coletadas em 21/11/2026): faltam 1.124 jogadores, 325 deles da Série C. Quando chegarem mais, rodar `python dados-brutos/marcar_fotos_hd.py`.
    - Os sprites `p_*.webp` ficam como reserva por enquanto: 11 jogadores sem foto HD ainda usam o sprite. Quando não houver mais nenhum, apagar os sprites e o código de sprite em `Foto` (`src/componentes/Imagens.jsx`).
 2. Script de atualização periódica dos dados (Transfermarkt e Sofascore).
-3. Simulador: lesões, suspensões e expulsões (segundo amarelo) ficam fora.
+3. Simulador: expulsões feitas em 13/12/2026. Lesões: o Philipe não quer. Ainda falta (se ele quiser): suspensão no jogo seguinte para quem foi expulso.
    - Feito em 13/12/2026: Brasileirão (caem Botafogo, Internacional, Remo e Chapecoense), playoffs da Série B (Vila Nova e Fortaleza), as três finais, e quedas e acessos de ARG, COL, PER e CHI.
    - Ainda em aberto em `acesso-rebaixamento.json` (o site simula ou o usuário escolhe): 2º acesso da Argentina (final do Reducido, Colón x Deportivo Madryn, 13 e 19/12), do Peru (ADA Jaén x Mannucci, 13/12) e do Chile (San Luis x Antofagasta, volta em 13/12). Quando sair o resultado, passar o vencedor para `confirmados` e apagar `pendentes`.
    - Testes das vagas em aberto usam `testes/cenario-novembro.js`, que recria o cenário de 22/11 (Brasileirão em aberto, finais sem resultado) só durante o teste.
 4. Modo "desafio diário" (para depois). O link compartilhável e a imagem do plano foram feitos em 13/12/2026.
-5. Ideias combinadas com o Philipe (13/12/2026): simulador com lesões/expulsões e modo carreira (várias temporadas). Comparar (times, planos e jogadores) e amistosos foram feitos em 13/12/2026.
+5. Ideias combinadas com o Philipe (13/12/2026): modo carreira (várias temporadas). Comparar (times, planos e jogadores) e amistosos foram feitos em 13/12/2026.
 
 ## Feito
 - 20/11/2026: migração para React + Vite (a versão antiga sem framework está na tag git `antes-do-react`), publicada na Vercel. Escudos em alta resolução.
@@ -565,7 +571,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
 - 23/11/2026: simulador v2: formatos das ligas e temporada atual real (etapa 1), copas (etapa 2) e janela da IA (etapa 3; no mesmo dia, o mercado completo foi trocado pela versão simples, só com contratações).
 - 23/11/2026 (tarde): motor de placar v2 (menos goleadas, calibrado; página /debug-motor), substituições coerentes, lance a lance com estatísticas e animação de gol, dupla nacionalidade (public/nacionalidades.json).
 - 23/11/2026 (noite): times superiores mais regulares (motor recalibrado), disputa por pênaltis, transferências entre rivais raríssimas (public/rivais.json) e vários planos do mesmo clube.
-- 13/12/2026: campeões, rebaixados e finais de 2026 (Brasileirão, Série B, Libertadores, Sul-Americana, Copa do Brasil, ARG, COL, PER, CHI) e compartilhar plano (link com o plano no endereço e imagens "Time" e "Chegam e saem" para Feed/Stories), comparar times/planos/jogadores e amistosos contra qualquer clube.
+- 13/12/2026: campeões, rebaixados e finais de 2026 (Brasileirão, Série B, Libertadores, Sul-Americana, Copa do Brasil, ARG, COL, PER, CHI) e compartilhar plano (link com o plano no endereço e imagens "Time" e "Chegam e saem" para Feed/Stories), comparar times/planos/jogadores, amistosos contra qualquer clube e expulsões no simulador.
 - 24/11/2026: ajustes manuais de overall (114), força média na escolha do clube, seletor de competições do simulador sem textos encavalados no celular (botões não encolhem; nomes curtos: Champions, Europa, Conference).
 
 ## Cuidados

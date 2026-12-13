@@ -55,6 +55,9 @@ export function IconeLance({ x }) {
     case "gol": return svg(<><circle cx="12" cy="12" r="9" /><path d="M12 7l4 3-1.5 4.5h-5L8 10z" fill="currentColor" stroke="none" /></>);
     case "penalti": return x.ok ? svg(<><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.5 2.5L16 9.5" /></>, "#1a9e55") : svg(<><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></>, "#d33");
     case "cartao": return <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" fill="#f2c500" /></svg>;
+    case "vermelho": return x.segundo
+      ? <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4" y="4" width="10" height="16" rx="2" fill="#f2c500" /><rect x="10" y="2" width="10" height="16" rx="2" fill="#e03131" /></svg>
+      : <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" fill="#e03131" /></svg>;
     case "sub": return svg(<><path d="M7 20V6M3.5 9.5 7 6l3.5 3.5" stroke="#1a9e55" /><path d="M17 4v14M13.5 14.5 17 18l3.5-3.5" stroke="#d33" /></>);
     case "defesa": return svg(<path d="M6 13V7a2 2 0 0 1 4 0v4M10 11V5a2 2 0 0 1 4 0v6M14 11V7a2 2 0 0 1 4 0v7a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2-3a2 2 0 0 1 3-2l2 2" />);
     case "trave": return svg(<path d="M4 20V5h16v15" />);
@@ -66,9 +69,16 @@ export function IconeLance({ x }) {
   }
 }
 
+// Cartõezinhos vermelhos embaixo do nome do time no placar (um por expulsão até agora)
+function Vermelhos({ n }) {
+  if (!n) return null;
+  return <span className="av-vermelhos" title={n === 1 ? "1 expulso" : `${n} expulsos`}>{Array.from({ length: n }, (_, i) => <i key={i}></i>)}</span>;
+}
+
 // Estatísticas do jogo até o momento (barra dos dois lados)
 export function EstatisticasDoJogo({ s }) {
   const linhas = [["Posse de bola", s.posse, "%"], ["Finalizações", s.final], ["No alvo", s.alvo], ["Escanteios", s.esc], ["Faltas", s.faltas], ["Cartões", s.cartoes]];
+  if (s.vermelhos && s.vermelhos[0] + s.vermelhos[1] > 0) linhas.push(["Expulsões", s.vermelhos]);
   return (
     <div className="card av-est" id="av-est">
       {linhas.map(([nome, [a, b], suf = ""]) => (
@@ -147,9 +157,9 @@ export default function PartidaAoVivo({ clubes, nomes, jogo, narr, jogador, rotu
         <span className="av-rot">{rotulo}</span>
         {jogo ? (
           <div className="av-times">
-            <span className="av-time"><Escudo k={clubes[0]} z={52} /><b>{nomes[0]}</b></span>
+            <span className="av-time"><Escudo k={clubes[0]} z={52} /><b>{nomes[0]}</b><Vermelhos n={stats?.vermelhos[0]} /></span>
             <span className={"av-gols num" + (a + b ? " av-pulo" : "")} key={a + "-" + b} id="av-placar" aria-live="polite">{a}<i>–</i>{b}</span>
-            <span className="av-time"><Escudo k={clubes[1]} z={52} /><b>{nomes[1]}</b></span>
+            <span className="av-time"><Escudo k={clubes[1]} z={52} /><b>{nomes[1]}</b><Vermelhos n={stats?.vermelhos[1]} /></span>
           </div>
         ) : <p className="av-folga">{folga}</p>}
         {penAgora && <span className="av-pen num" id="av-pen">Pênaltis {penAgora[0]} – {penAgora[1]}</span>}

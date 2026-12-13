@@ -369,6 +369,49 @@ test("força: penalidade de improviso e o peso do banco", () => {
   expect(comBanco - certo).toBeCloseTo(1, 5);
 });
 
+test("expulsões: ~0,22 por jogo, segundo amarelo ou vermelho direto, o expulso some do jogo e o time com um a menos piora", () => {
+  const a = escalarClube(porNome("BRA", "Palmeiras"), "BRA"), b = escalarClube(porNome("BRA", "Flamengo"), "BRA");
+  let jogos = 0, vermelhos = 0, segundos = 0;
+  for (let s = 0; s < 3000; s++) {
+    const j = jogarPartida(rngDe(7, s), a, b);
+    jogos++;
+    for (const [m, lado, id, tipo] of j.cartoes) {
+      expect([1, 2, 3]).toContain(tipo);
+      if (tipo === 1) continue;
+      vermelhos++;
+      if (tipo === 2) {
+        segundos++;
+        // Segundo amarelo: ele tinha um amarelo antes
+        expect(j.cartoes.some((c) => c[2] === id && c[3] === 1 && c[0] <= m)).toBe(true);
+      }
+      // Depois de expulso: nada de gol, assistência, outro cartão ou substituição dele
+      expect(j.eventos.some((e) => e[0] > m && (e[2] === id || e[3] === id))).toBe(false);
+      expect(j.cartoes.some((c) => c[2] === id && c[0] > m)).toBe(false);
+      expect(j.subs.some((x) => x[0] >= m && x[2] === id)).toBe(false);
+      expect(j.subs.some((x) => x[3] === id && x[0] > m)).toBe(false); // ele não volta (quem entrou e foi expulso depois, vale)
+      const nota = j.jogadores.find((x) => x[0] === id)[4];
+      expect(nota).toBeLessThanOrEqual(8.5);
+      // Goleiro expulso: entra o goleiro reserva no mesmo minuto (se ainda havia troca)
+      const p = D.BYID[id];
+      if (p.pos === "GOL") expect(j.subs.some((x) => x[0] === m && x[1] === lado && D.BYID[x[3]]?.pos === "GOL") || j.subs.filter((x) => x[1] === lado && x[0] <= m).length >= 5).toBe(true); // ou já tinha feito as 5 trocas
+    }
+  }
+  const porJogo = vermelhos / jogos;
+  expect(porJogo).toBeGreaterThan(0.15);
+  expect(porJogo).toBeLessThan(0.3);
+  expect(segundos / vermelhos).toBeGreaterThan(0.2);
+  expect(segundos / vermelhos).toBeLessThan(0.7);
+  // Com um a menos, o time faz menos gols e sofre mais (times iguais, 20.000 jogos só de placar)
+  let golsCom = 0, sofCom = 0, nCom = 0, golsSem = 0, sofSem = 0, nSem = 0;
+  for (let s = 0; s < 20000; s++) {
+    const r = jogarBlocos(rngDe(9, s), 75, 75, true, true);
+    const v0 = r.vermelhos.filter((v) => v[1] === 0 && v[0] <= 45).length, v1 = r.vermelhos.filter((v) => v[1] === 1).length;
+    if (v0 && !v1) { golsCom += r.gc; sofCom += r.gf; nCom++; } else if (!r.vermelhos.length) { golsSem += r.gc; sofSem += r.gf; nSem++; }
+  }
+  expect(golsCom / nCom).toBeLessThan(golsSem / nSem);
+  expect(sofCom / nCom).toBeGreaterThan(sofSem / nSem);
+});
+
 test("jogo completo: autores e assistências são de quem jogou, e as notas ficam entre 6,0 e 9,5", () => {
   const a = escalarClube(porNome("BRA", "Palmeiras"), "BRA"), b = escalarClube(porNome("BRA", "Flamengo"), "BRA");
   const ids = (t) => new Set([...t.onze.map((x) => x.p?.id), ...t.banco.map((p) => p.id)]);
@@ -386,7 +429,9 @@ test("jogo completo: autores e assistências são de quem jogou, e as notas fica
       if (assist) comAssist++;
     }
     expect(j.jogadores.filter((x) => x[1] === 0).length).toBeLessThanOrEqual(16); // 11 + até 5 substituições
-    j.jogadores.forEach(([, , , , nota]) => { expect(nota).toBeGreaterThanOrEqual(6); expect(nota).toBeLessThanOrEqual(9.5); });
+    // Nota de 6,0 a 9,5; só quem foi expulso pode ficar abaixo de 6 (até 5,0)
+    const expulsos = new Set(j.cartoes.filter((c) => c[3] >= 2).map((c) => c[2]));
+    j.jogadores.forEach(([id, , , , nota]) => { expect(nota).toBeGreaterThanOrEqual(expulsos.has(id) ? 5 : 6); expect(nota).toBeLessThanOrEqual(9.5); });
   }
   expect(comAssist / gols).toBeGreaterThan(0.65);
   expect(comAssist / gols).toBeLessThan(0.85);
@@ -401,12 +446,15 @@ test("substituições: quem entra é ideal ou boa na vaga, nunca sai o goleiro, 
     for (const lado of [0, 1]) {
       const ss = j.subs.filter((x) => x[1] === lado), t = times[lado];
       expect(ss.length).toBeLessThanOrEqual(5);
-      const paradas = [...new Set(ss.map((x) => x[0]))];
+      // A entrada do goleiro reserva logo depois de uma expulsão do goleiro é uma parada de emergência (não conta)
+      const emergencia = new Set(j.cartoes.filter((c) => c[3] >= 2 && D.BYID[c[2]]?.pos === "GOL").map((c) => c[0]));
+      const paradas = [...new Set(ss.map((x) => x[0]))].filter((m) => !emergencia.has(m));
       expect(paradas.filter((m) => m !== 46).length).toBeLessThanOrEqual(3);
       for (const m of paradas) expect(m === 46 || (m >= 55 && m <= 85)).toBe(true);
       const semIntervalo = paradas.filter((m) => m !== 46).sort((x, y) => x - y);
       if (semIntervalo.length) expect(semIntervalo[0]).toBeLessThanOrEqual(65);
-      for (const [, , sai, entra] of ss) {
+      for (const [m, , sai, entra] of ss) {
+        if (emergencia.has(m) && P(entra).pos === "GOL") { total++; continue; } // goleiro reserva no lugar do expulso
         const vaga = t.onze.find((x) => x.p?.id === sai)?.vaga;
         expect(vaga, "quem sai é titular").toBeTruthy();
         expect(P(sai).pos).not.toBe("GOL");
@@ -655,7 +703,9 @@ test("lance a lance: 8 a 14 lances além dos gols, 6+ frases por tipo, gol pela 
     const gols = n.lances.filter((x) => x.tipo === "gol");
     expect(gols.map((x) => [x.min, x.lado, x.autor])).toEqual(jogo[4].map((e) => [e[0], e[1], e[2]]));
     expect(n.lances.filter((x) => x.tipo === "sub").length).toBe(jogo[5].length);
-    expect(n.lances.filter((x) => x.tipo === "cartao").length).toBe(jogo[6].length);
+    // Amarelos viram lances "cartao"; expulsões (tipo 2 = 2º amarelo, 3 = vermelho direto), lances "vermelho"
+    expect(n.lances.filter((x) => x.tipo === "cartao").length).toBe(jogo[6].filter((c) => (c[3] || 1) === 1).length);
+    expect(n.lances.filter((x) => x.tipo === "vermelho").length).toBe(jogo[6].filter((c) => c[3] >= 2).length);
     expect(n.lances.every((x) => x.txt && !x.txt.includes("{"))).toBe(true);
     // Acréscimos e ordem
     expect(n.acrescimos[0]).toBeGreaterThanOrEqual(1); expect(n.acrescimos[0]).toBeLessThanOrEqual(4);

@@ -99,7 +99,14 @@ export function escalarClube(k, lg, fora = new Set(), elenco = null) {
   arrumar(onze);
   const nEst = onze.filter((x) => x.p && ehEstrangeiro(x.p, lg)).length;
   const banco = montarBanco(sq, usados, lg, limRel - nEst);
-  return { k, form, onze, banco, forca: calcularForca(onze, banco) };
+  return { k, form, onze, banco, forca: calcularForca(onze, banco), goleiroReserva: goleiroReserva(sq, onze, banco) };
+}
+
+// Goleiro reserva (o de maior overall fora do onze e do banco): não conta na força; só entra se o goleiro for expulso
+// e o banco não tiver outro goleiro (os bancos de 7 são montados pelos melhores e quase nunca têm goleiro)
+function goleiroReserva(sq, onze, banco) {
+  const usados = new Set([...onze.map((x) => x.p?.id), ...banco.map((p) => p.id)]);
+  return sq.filter((p) => p.pos === "GOL" && !usados.has(p.id)).sort(porOverall)[0] || null;
 }
 
 // Time do seu clube, a partir do plano: a escalação da aba Time; vagas vazias são completadas sozinhas.
@@ -127,7 +134,7 @@ export function escalarPlano(plano, k = plano.club) {
   }
   // reservas[i] = os reservas escolhidos para a vaga i na aba Time (as substituições do simulador usam primeiro eles)
   const reservas = FORMS[plano.form].map((v, i) => reservasDa(plano, i).filter((id) => escolhidos.some((p) => p.id === id)));
-  return { k, form: plano.form, onze, banco: escolhidos, reservas, forca: calcularForca(onze, escolhidos) };
+  return { k, form: plano.form, onze, banco: escolhidos, reservas, forca: calcularForca(onze, escolhidos), goleiroReserva: goleiroReserva(sq, onze, escolhidos) };
 }
 
 // Ids do elenco planejado: esses jogadores não jogam por mais ninguém na temporada simulada
