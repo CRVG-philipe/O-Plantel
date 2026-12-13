@@ -4,6 +4,7 @@
 //   PainelFicha         a ficha do jogador (fatos, overall e atributos, estatísticas, empréstimo), sem nada de time:
 //                       o único atalho é "Abrir clube", para planejar o clube dele.
 import { useMemo, useState } from "react";
+import { BotaoComparar } from "./PainelEscolher.jsx";
 import { D } from "../../logica/dados.js";
 import { PAISES, POSN } from "../../logica/constantes.js";
 import { ctrTxt } from "../../logica/formato.js";
@@ -93,6 +94,7 @@ export function PainelFicha({ app, id }) {
         </p>
       )}
       <Atributos p={p} />
+      <BotaoComparar app={app} p={p} />
       <Estatisticas p={p} />
       <button className="btn pri" id="abrir-clube" style={{ width: "100%", marginTop: 8 }} onClick={() => app.abrirClubeNaEscolha(p.club)}>
         Abrir clube · {c.n}

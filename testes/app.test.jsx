@@ -1655,3 +1655,88 @@ test("compartilhar plano: link e imagem; quem abre o link vê o plano e salva um
     HTMLCanvasElement.prototype.getContext = getContext;
   }
 });
+
+test("comparar e amistoso: antes e depois, jogadores lado a lado, botão no painel de jogador e amistoso contra qualquer clube", async () => {
+  const fla = DATA.clubs.find((c) => c.lg === "BRA" && c.n === "Flamengo");
+  localStorage.setItem(CHAVE, JSON.stringify({ plans: { [fla.k]: { club: fla.k, budget: 80, st: { [fla.k + "-0"]: { s: "vende", fee: 5 } }, ins: [], form: "4-3-3", xi: {}, custom: [], nome: "Teste" } }, last: fla.k }));
+  render(<App />);
+  clique(await screen.findByRole("button", { name: /Flamengo 2027/ }));
+  clique(screen.getByRole("tab", { name: "Resumo" }));
+  const digitar = (el, v) => fireEvent.change(el, { target: { value: v } });
+
+  // Comparar: começa com o plano × o elenco atual do clube
+  clique(document.querySelector("#abrir-comparar"));
+  expect(document.querySelector("#comparar")).toBeTruthy();
+  expect(document.querySelector("#cmp-lado-a .cmp-sub").textContent).toBe("Teste");
+  expect(document.querySelector("#cmp-lado-b .cmp-sub").textContent).toMatch(/^Elenco atual/);
+  expect(document.querySelector("#cmp-titulares").textContent).toMatch(/Titulares/);
+  expect(document.querySelector("#cmp-jogo").textContent).toMatch(/Teste vence.*empate.*Elenco atual vence/);
+  // Trocar o 2º lado por um clube do mundo (busca pelo nome)
+  clique(document.querySelector("#cmp-trocar-b"));
+  clique(document.querySelector("#esc-aba-clubes"));
+  digitar(document.querySelector("#esc-busca-time"), "real madrid");
+  const rma = DATA.clubs.find((c) => c.n === "Real Madrid").k;
+  clique(document.querySelector("#esc-time-" + rma));
+  expect(document.querySelector("#cmp-lado-b .cmp-nome").textContent).toBe("Real Madrid");
+  // Inverter
+  clique(document.querySelector("#cmp-inverter"));
+  expect(document.querySelector("#cmp-lado-a .cmp-nome").textContent).toBe("Real Madrid");
+  clique(document.querySelector("#cmp-inverter"));
+
+  // Jogadores: escolher dois pela busca
+  clique(document.querySelector("#pag-aba-jogadores"));
+  for (const nome of ["haaland", "harry kane"]) {
+    clique(document.querySelector("#cmp-add-jog"));
+    digitar(document.querySelector("#esc-busca-jog"), nome);
+    clique(document.querySelector("#esc-jogadores .pk-item"));
+  }
+  expect([...document.querySelectorAll(".cmp-jog-cartao .cmp-nome")].map((e) => e.textContent)).toEqual(["Erling Haaland", "Harry Kane"]);
+  expect(document.querySelector("#cmp-atributos")).toBeTruthy();
+  expect(document.querySelectorAll("#cmp-numeros .cmp-tab-l").length).toBeGreaterThan(8);
+  expect(document.querySelector("#cmp-numeros .cmp-melhor")).toBeTruthy();
+  clique(screen.getByRole("button", { name: "Tirar Harry Kane" }));
+  expect(document.querySelectorAll(".cmp-jog-cartao").length).toBe(1);
+  // Voltar ao plano
+  clique(document.querySelector("#pag-voltar"));
+  expect(document.querySelector("#comparar")).toBeNull();
+  expect(document.querySelector("#p-resumo")).toBeTruthy();
+
+  // Painel de jogador: "Comparar com outro jogador" abre a comparação já com ele
+  clique(screen.getByRole("tab", { name: "Elenco" }));
+  clique(document.querySelector("main .row"));
+  const nomeJog = painel().querySelector("h3").textContent;
+  clique(document.querySelector("#comparar-jogador"));
+  expect(document.querySelector("#pag-aba-jogadores").getAttribute("aria-selected")).toBe("true");
+  expect(document.querySelector(".cmp-jog-cartao .cmp-nome").textContent).toBe(nomeJog);
+  clique(document.querySelector("#pag-voltar"));
+
+  // Amistoso: plano contra o Real Madrid, só o resultado
+  clique(screen.getByRole("tab", { name: "Resumo" }));
+  clique(document.querySelector("#abrir-amistoso"));
+  expect(document.querySelector("#ami-lado-a .cmp-sub").textContent).toBe("Teste");
+  expect(document.querySelector("#amistoso-aovivo")).toBeNull(); // falta o adversário
+  clique(document.querySelector("#ami-escolher-b"));
+  clique(document.querySelector("#esc-aba-clubes"));
+  digitar(document.querySelector("#esc-busca-time"), "real madrid");
+  clique(document.querySelector("#esc-time-" + rma));
+  expect(document.querySelector("#ami-previsao").textContent).toMatch(/Flamengo vence.*empate.*Real Madrid vence/);
+  clique(document.querySelector("#ami-mando-neutro"));
+  clique(document.querySelector("#ami-penaltis"));
+  clique(document.querySelector("#amistoso-rapido"));
+  expect(document.querySelector("#ami-resultado").textContent).toMatch(/^\d+–\d+$/);
+  const [g1, g2] = document.querySelector("#ami-resultado").textContent.split("–").map(Number);
+  if (g1 === g2) expect(document.querySelector("#ami-pen").textContent).toMatch(/Pênaltis \d+ – \d+ · .+ vence/);
+  expect(document.querySelector("#ami-melhor")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("plantel:amistosos")).length).toBe(1);
+  // Ao vivo: pular para o fim e ver o resumo (o histórico ganha mais um)
+  clique(document.querySelector("#amistoso-trocar"));
+  clique(document.querySelector("#amistoso-aovivo"));
+  expect(document.querySelector("#sim-ao-vivo")).toBeTruthy();
+  expect(document.querySelector("#av-placar").textContent).toBe("0–0");
+  clique(document.querySelector("#av-pular"));
+  clique(await screen.findByRole("button", { name: "Resumo do jogo" }));
+  expect(document.querySelector("#ami-resultado")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("plantel:amistosos")).length).toBe(2);
+  clique(document.querySelector("#amistoso-trocar"));
+  expect(document.querySelectorAll("#ami-historico .sim-jogo").length).toBe(2);
+});

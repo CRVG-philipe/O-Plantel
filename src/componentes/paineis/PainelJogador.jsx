@@ -1,6 +1,7 @@
 // Painel de um jogador do próprio elenco: fica, vende, empresta ou libera.
 // Se ele veio emprestado de outro clube: manter emprestado, devolver ou comprar.
 import { useState } from "react";
+import { BotaoComparar } from "./PainelEscolher.jsx";
 import { D } from "../../logica/dados.js";
 import { POSN } from "../../logica/constantes.js";
 import { ctrTxt } from "../../logica/formato.js";
@@ -43,6 +44,7 @@ function PainelProprio({ app, p, id }) {
       <Cabecalho icone={<Foto p={p} z={56} />} titulo={p.n} sub={POSN[p.pos] + " · " + D.CL[p.club].n} onFechar={app.fecharPainel} />
       <Fatos p={p} />
       <Atributos p={p} />
+      <BotaoComparar app={app} p={p} />
       <Estatisticas p={p} />
       {opcoes.map(([k, t, d]) => <Opcao key={k} marcado={s === k} titulo={t} detalhe={d} onClick={() => setS(k)} />)}
       {s === "vende" && (
@@ -85,6 +87,7 @@ function PainelRecebido({ app, p }) {
       <Cabecalho icone={<Foto p={p} z={56} />} titulo={p.n} sub={POSN[p.pos] + " · emprestado pelo " + de.n} onFechar={app.fecharPainel} />
       <Fatos p={p} />
       <Atributos p={p} />
+      <BotaoComparar app={app} p={p} />
       <p className="note">Emprestado pelo {de.n} até {ctrTxt(ate)}{contrato ? ` · contrato com o ${de.n} até ${ctrTxt(contrato)}` : ""}.</p>
       <Estatisticas p={p} />
       {opcoes.map(([k, t, d]) => <Opcao key={k} marcado={s === k} titulo={t} detalhe={d} onClick={() => setS(k)} />)}

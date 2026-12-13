@@ -129,6 +129,18 @@ function TelaInicio({ app, cor }) {
           </span>
           <b>Lista de jogadores</b><span>Busque e filtre todos</span>
         </button>
+        <button className="esc-card ini-opcao" id="ini-comparar" onClick={() => app.abrirComparar()}>
+          <span className="ini-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 4v16M16 4v16M4 8h8M12 16h8" /></svg>
+          </span>
+          <b>Comparar</b><span>Times, planos e jogadores</span>
+        </button>
+        <button className="esc-card ini-opcao" id="ini-amistoso" onClick={() => app.abrirAmistoso()}>
+          <span className="ini-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7.5l4 2.9-1.5 4.6h-5L8 10.4z" /></svg>
+          </span>
+          <b>Amistoso</b><span>Qualquer time do mundo, ao vivo</span>
+        </button>
       </div>
       <div className="ini-numeros">
         <div className="esc-card"><b>{D.CLUBS.length}</b><span>clubes em {D.LEAGUES.length} ligas</span></div>

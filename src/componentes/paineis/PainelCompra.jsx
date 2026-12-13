@@ -1,5 +1,6 @@
 // Painel de contratação de um jogador de outro clube (ou criado pelo usuário).
 import { useState } from "react";
+import { BotaoComparar } from "./PainelEscolher.jsx";
 import { D } from "../../logica/dados.js";
 import { POSN } from "../../logica/constantes.js";
 import { ctrTxt } from "../../logica/formato.js";
@@ -52,6 +53,7 @@ export default function PainelCompra({ app, id }) {
       <Cabecalho icone={<Foto p={p} z={56} />} titulo={p.n} sub={POSN[p.pos] + (D.CL[p.club] ? " · " + D.CL[p.club].n : "")} onFechar={app.fecharPainel} />
       <Fatos p={p} />
       <Atributos p={p} />
+      <BotaoComparar app={app} p={p} />
       {p.club !== "NOVO" && <Estatisticas p={p} />}
       {opcoes.map(([k, t, d]) => <Opcao key={k} marcado={tipo === k} titulo={t} detalhe={d} onClick={() => escolherTipo(k)} />)}
       {tipo !== "livre" && (

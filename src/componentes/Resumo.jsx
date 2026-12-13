@@ -11,6 +11,7 @@ import { forcaAntes, forcaDoTime } from "../logica/escalacao.js";
 import { EstrangeirosNoElenco } from "./Estrangeiros.jsx";
 import { fmtForca } from "./Time.jsx";
 import { IconeCompartilhar } from "./paineis/PainelCompartilhar.jsx";
+import { IconeBola, IconeComparar } from "./Pagina.jsx";
 
 const ROTULO_SAIDA = { vende: "venda", empresta: "empréstimo", libera: "liberado" };
 
@@ -160,6 +161,16 @@ export default function Resumo({ app }) {
         <span className="comp-cta-txt"><b>Compartilhar plano</b><small>Link para os amigos abrirem e imagem para as redes sociais</small></span>
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
       </button>
+      <div className="ferr" role="group" aria-label="Ferramentas">
+        <button className="ferr-card" id="abrir-comparar" onClick={() => app.abrirComparar()}>
+          <span className="ferr-ic" aria-hidden="true"><IconeComparar /></span>
+          <b>Comparar</b><small>Com o elenco atual, outros planos, qualquer clube ou jogadores</small>
+        </button>
+        <button className="ferr-card" id="abrir-amistoso" onClick={() => app.abrirAmistoso()}>
+          <span className="ferr-ic" aria-hidden="true"><IconeBola /></span>
+          <b>Amistoso</b><small>Jogue ao vivo contra qualquer time do mundo</small>
+        </button>
+      </div>
       <div className="acts">
         <button className="btn" id="copy" onClick={copiar}>Copiar resumo</button>
         <button className="btn" id="chg" onClick={() => app.abrirPainel("clube")}>Reiniciar progresso</button>

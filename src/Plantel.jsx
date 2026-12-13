@@ -21,6 +21,8 @@ import Mercado from "./componentes/Mercado.jsx";
 import Time from "./componentes/Time.jsx";
 import Resumo from "./componentes/Resumo.jsx";
 import PlanoRecebido from "./componentes/PlanoRecebido.jsx";
+import Comparar from "./componentes/Comparar.jsx";
+import Amistoso from "./componentes/Amistoso.jsx";
 import Simulador, { PainelElencoSim, PainelSimOpcoes, PainelTabelaAtual } from "./componentes/Simulador.jsx";
 import Painel, { Congelado } from "./componentes/Painel.jsx";
 import Rodape from "./componentes/Rodape.jsx";
@@ -36,11 +38,12 @@ import PainelEmprestado from "./componentes/paineis/PainelEmprestado.jsx";
 import PainelTime, { PainelExcluirTime } from "./componentes/paineis/PainelTime.jsx";
 import { PainelFicha, PainelFiltrosLista } from "./componentes/paineis/PainelLista.jsx";
 import PainelCompartilhar from "./componentes/paineis/PainelCompartilhar.jsx";
+import { PainelEscolherJogador, PainelEscolherTime } from "./componentes/paineis/PainelEscolher.jsx";
 
 const ABAS = { elenco: Elenco, mercado: Mercado, time: Time, resumo: Resumo };
 const PAINEIS = { jogador: PainelJogador, compra: PainelCompra, filtros: PainelFiltros, criar: PainelCriar, clube: PainelClube, orcamento: PainelOrcamento, posicao: PainelPosicao, excluirPlano: PainelExcluirPlano, emprestado: PainelEmprestado, reserva: PainelReserva,
   time: PainelTime, excluirTime: PainelExcluirTime, filtrosLista: PainelFiltrosLista, ficha: PainelFicha, simOpcoes: PainelSimOpcoes, simAtual: PainelTabelaAtual, simElenco: PainelElencoSim,
-  compartilhar: PainelCompartilhar };
+  compartilhar: PainelCompartilhar, escolherTime: PainelEscolherTime, escolherJogador: PainelEscolherJogador };
 
 // Clubes de uma liga em ordem alfabética
 const clubesDa = (lg) => D.CLUBS.filter((c) => c.lg === lg).sort((a, b) => a.n.localeCompare(b.n));
@@ -86,6 +89,10 @@ export default function Plantel() {
   const [aba, setAba] = useState("elenco");
   // Simulador da temporada: página própria por cima do plano (botão "Simular temporada" no topo)
   const [simulador, setSimulador] = useState(false);
+  // Páginas de ferramenta, por cima do plano (ou da tela de início/Lista): Comparar e Amistoso.
+  //   { tipo: "comparar", modo: "times"|"jogadores", A, B, jogadores: [ids] } ou { tipo: "amistoso", A, B }
+  //   A e B = { tipo: "plano", id } ou { tipo: "clube", k } (ver logica/comparar.js)
+  const [pagina, setPagina] = useState(null);
   // Plano recebido por link: aparece numa tela própria, por cima de tudo, até salvar ou descartar
   const [recebido, setRecebido] = useState(lerRecebido);
   // Tela antes do plano: "inicio", "pais", "divisao", "clube" ou "lista" (Lista de jogadores).
@@ -167,6 +174,7 @@ export default function Plantel() {
     setAberto(id);
     setAba("elenco");
     setSimulador(false);
+    setPagina(null);
     window.scrollTo(0, 0);
     if (p.budget === null) abrirPainel("orcamento", { primeiro: true });
   }
@@ -291,6 +299,23 @@ export default function Plantel() {
     mostrarAviso(n + " excluído");
   }
 
+  // ---------- Comparar e Amistoso ----------
+  // O plano aberto entra como 1º lado; na comparação de times, o 2º começa no elenco atual do clube ("antes e depois")
+  const selDoPlano = () => (plano ? { tipo: "plano", id: aberto } : null);
+  function abrirComparar(opts = {}) {
+    fecharPainel();
+    const timeReal = plano && !D.CL[plano.club]?.criado;
+    setPagina({ tipo: "comparar", modo: opts.modo || "times", A: opts.A !== undefined ? opts.A : selDoPlano(), B: opts.B !== undefined ? opts.B : (timeReal ? { tipo: "clube", k: plano.club } : null), jogadores: opts.jogadores || [] });
+    window.scrollTo(0, 0);
+  }
+  function abrirAmistoso(opts = {}) {
+    fecharPainel();
+    setPagina({ tipo: "amistoso", A: opts.A !== undefined ? opts.A : selDoPlano(), B: opts.B !== undefined ? opts.B : null });
+    window.scrollTo(0, 0);
+  }
+  const fecharPagina = () => { fecharPainel(); setPagina(null); window.scrollTo(0, 0); };
+  const mudarPagina = (fn) => setPagina((p) => (p ? fn(p) : p));
+
   // ---------- Plano recebido por link ----------
   // Salva uma cópia como plano novo do clube (o time criado do zero vem junto, se for o caso) e abre
   function salvarRecebido() {
@@ -316,6 +341,7 @@ export default function Plantel() {
   // Volta ao menu (tela inicial) de qualquer lugar
   function irMenu() {
     fecharPainel();
+    setPagina(null);
     if (aberto) { trocarClube(); return; }
     setTela("inicio");
     window.scrollTo(0, 0);
@@ -412,6 +438,7 @@ export default function Plantel() {
     abrirClube, abrirPlano, novoPlanoDoClube, renomearPlano, trocarClube, reiniciarClube, excluirPlano, abrirJogador, abrirPainel, fecharPainel,
     mudar, irPara, passo, planejarClube, escolherPais, escolherDivisao, voltar, aviso: mostrarAviso,
     salvarRecebido, descartarRecebido, compartilhar: () => abrirPainel("compartilhar"),
+    pagina, abrirComparar, abrirAmistoso, fecharPagina, mudarPagina,
   };
   const Aba = ABAS[aba];
   const ConteudoPainel = PAINEIS[painel.tipo];
@@ -420,6 +447,10 @@ export default function Plantel() {
     <>
       {recebido ? (
         <PlanoRecebido app={app} recebido={recebido} /> /* link de plano: tela própria até salvar ou descartar */
+      ) : pagina?.tipo === "comparar" ? (
+        <Comparar app={app} pagina={pagina} />
+      ) : pagina?.tipo === "amistoso" ? (
+        <Amistoso app={app} pagina={pagina} />
       ) : plano && simulador ? (
         <Simulador app={app} /> /* página própria, com topo, rodapé e barra de ações */
       ) : plano ? (

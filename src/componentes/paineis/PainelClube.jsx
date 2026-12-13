@@ -54,6 +54,12 @@ export default function PainelClube({ app }) {
         <span>Duplicar este plano<small>Cópia do {nomeDoPlano(id, app.plano)}, para testar outra ideia sem mexer nele.</small></span>
       </button>
 
+      <button className="opt" id="menu-comparar" onClick={() => app.abrirComparar()}>
+        <span>Comparar<small>Este plano contra o elenco atual, outros planos ou qualquer clube do mundo.</small></span>
+      </button>
+      <button className="opt" id="menu-amistoso" onClick={() => app.abrirAmistoso()}>
+        <span>Jogar um amistoso<small>Contra qualquer time do mundo, ao vivo, com o motor do simulador.</small></span>
+      </button>
       {c.criado && (
         <button className="opt" id="editar-time" onClick={() => app.abrirPainel("time", { k })}>
           <span>Editar time<small>Nome, sigla, cores, escudo, liga e caixa inicial.</small></span>

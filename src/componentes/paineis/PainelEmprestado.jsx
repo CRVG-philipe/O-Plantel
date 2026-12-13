@@ -1,5 +1,6 @@
 // Painel de um jogador que o clube emprestou a outro clube: manter emprestado, vender ou trazer de volta.
 import { useState } from "react";
+import { BotaoComparar } from "./PainelEscolher.jsx";
 import { POSN } from "../../logica/constantes.js";
 import { ctrTxt } from "../../logica/formato.js";
 import { emprestadosFora, situacaoEmp } from "../../logica/elenco.js";
@@ -36,6 +37,7 @@ export default function PainelEmprestado({ app, id }) {
       <Cabecalho icone={<Foto p={p} z={56} />} titulo={p.n} sub={POSN[p.pos] + " · emprestado ao " + onde} onFechar={app.fecharPainel} />
       <Fatos p={p} />
       <Atributos p={p} />
+      <BotaoComparar app={app} p={p} />
       <p className="note">Emprestado ao {onde} até {ctrTxt(item.ate)}{item.contrato ? ` · contrato com o clube até ${ctrTxt(item.contrato)}` : ""}.</p>
       {!p.avulso && <Estatisticas p={p} />}
       {opcoes.map(([k, t, d]) => <Opcao key={k} marcado={s === k} titulo={t} detalhe={d} onClick={() => setS(k)} />)}
