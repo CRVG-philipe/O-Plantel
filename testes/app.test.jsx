@@ -6,6 +6,7 @@ import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } f
 import App from "../src/App.jsx";
 import { dinheiro } from "../src/logica/dinheiro.js";
 import { corDeFundo } from "../src/logica/formato.js";
+import { reabrirBrasileirao } from "./cenario-novembro.js";
 
 // Com ~33 mil jogadores, carregar os dados pode passar de 1 s quando todos os testes rodam juntos:
 // os "findBy..." esperam até 10 s (só esperam o necessário)
@@ -30,6 +31,9 @@ const CHAVE = "plantel:v2";
 // Cotação que a "API de mentira" devolve nos testes
 const COTACAO_TESTE = { amount: 1, base: "EUR", date: "2026-11-19", rates: { BRL: 6, USD: 1.1 } };
 let apiCotacaoFora = false; // true = simula a API de cotação fora do ar
+let cenario22 = false; // true = acesso/rebaixamento e Brasileirão como em 22/11/2026 (vagas em aberto; ver cenario-novembro.js)
+const acessoDoTeste = () => { const a = structuredClone(ACESSO); if (cenario22) reabrirBrasileirao(a); return a; };
+const atualDoTeste = () => { const t = structuredClone(ATUAL); if (cenario22) reabrirBrasileirao(structuredClone(ACESSO), t.ligas); return t; };
 
 // ---------- preparação do "navegador de mentira" ----------
 beforeEach(() => {
@@ -37,6 +41,7 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/"); // sem filtros da Lista de jogadores no endereço
   delete document.documentElement.dataset.theme;
   apiCotacaoFora = false;
+  cenario22 = false;
   semEstimados = false;
   globalThis.fetch = vi.fn(async (url) => {
     if (String(url).includes("frankfurter")) {
@@ -47,9 +52,9 @@ beforeEach(() => {
     if (String(url).includes("emprestimos")) return { ok: true, json: async () => structuredClone(EMPRESTIMOS) };
     if (String(url).includes("regras-estrangeiros")) return { ok: true, json: async () => structuredClone(REGRAS_EST) };
     if (String(url).includes("overall-ajustes")) return { ok: true, json: async () => structuredClone(AJUSTES) };
-    if (String(url).includes("acesso-rebaixamento")) return { ok: true, json: async () => structuredClone(ACESSO) };
+    if (String(url).includes("acesso-rebaixamento")) return { ok: true, json: async () => acessoDoTeste() };
     if (String(url).includes("zonas-ligas")) return { ok: true, json: async () => structuredClone(ZONAS) };
-    if (String(url).includes("temporada-atual")) return { ok: true, json: async () => structuredClone(ATUAL) };
+    if (String(url).includes("temporada-atual")) return { ok: true, json: async () => atualDoTeste() };
     if (String(url).includes("formatos-ligas")) return { ok: true, json: async () => structuredClone(FORMATOS) };
     if (String(url).includes("copas")) return { ok: true, json: async () => structuredClone(COPAS) };
     if (String(url).includes("nacionalidades")) return { ok: true, json: async () => structuredClone(NACS) };
@@ -1244,6 +1249,7 @@ test("aba Time: tocar em um jogador e depois em outro troca os dois de posição
   expect(noPainel().getByRole("button", { name: "Promover a titular" })).toBeTruthy();
 });
 test("simulador da temporada: página própria, previsão, vagas em aberto, jogo ao vivo, elenco mudou, fim e 'Simular de novo'", async () => {
+  cenario22 = true; // o rebaixamento do Brasileirão e os playoffs da Série B ainda em aberto, para testar "Escolher"
   localStorage.setItem(CHAVE, JSON.stringify({ plans: { T5981: { club: "T5981", budget: 50, st: {}, ins: [], form: "4-3-3", xi: {}, custom: [] } }, last: "T5981" }));
   render(<App />);
   clique(await screen.findByRole("button", { name: /Flamengo 2027/ }));
@@ -1259,17 +1265,20 @@ test("simulador da temporada: página própria, previsão, vagas em aberto, jogo
   expect(document.querySelector("#sim-aprox")).toBeNull(); // formato confirmado: sem o selo "formato aproximado"
   // "Ver tabela atual": a tabela real de hoje e a projeção do fim, lado a lado
   clique(document.querySelector("#sim-ver-atual"));
-  expect(painel().textContent).toContain("22/11/2026");
+  expect(painel().textContent).toContain(ATUAL.atualizado.split("-").reverse().join("/")); // "13/12/2026"
   expect(painel().querySelectorAll("#sim-atual .card")[0].querySelectorAll(".sim-linha").length).toBe(20);
   expect(painel().querySelectorAll("#sim-atual .card")[1].textContent).toMatch(/38j/);
   clique(noPainel().getByRole("button", { name: /Fechar/ }));
   expect(document.querySelector("#sim-status").textContent).toBe("Antes da temporada · 38 rodadas e 3 copas");
-  // Copas: Copa do Brasil, Libertadores (Flamengo garantido nos grupos) e Sul-Americana; finais de 2026 em aberto
+  // Copas: Copa do Brasil, Libertadores (Flamengo garantido nos grupos) e Sul-Americana; finais de 2026 já disputadas
   expect(document.querySelector("#copa-LIB summary").textContent).toContain("Classificado · fase de grupos");
   expect(document.querySelector("#copa-CDB summary").textContent).toContain("Classificado · 5ª fase");
   expect(document.querySelector("#copa-SUD summary").textContent).toContain("Não se classificou");
   expect(document.querySelector("#copa-LIB").textContent).toMatch(/Flamengo.*real/);
-  expect(document.querySelector("#final-final_sud_2026")).toBeTruthy();
+  // Finais de 2026 já disputadas: o resultado real, sem os botões "Simular" e "Escolher campeão"
+  const finalSud = document.querySelector("#final-final_sud_2026");
+  expect(finalSud.textContent).toMatch(/Boca Juniors campeão/);
+  expect(within(finalSud).queryByRole("button", { name: "Escolher campeão" })).toBeNull();
   await waitFor(() => expect(sim().previsaoCopas).toBeTruthy()); // a previsão das copas chega logo depois
   expect(document.querySelector("#copa-LIB summary .sim-copa-chance").textContent).toMatch(/^(\d+|<1)%$/);
   // Previsão do seu clube e de todos

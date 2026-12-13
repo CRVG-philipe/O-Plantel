@@ -17,6 +17,7 @@ import { elencoAtual, novoPlano } from "../src/logica/elenco.js";
 import { nivel } from "../src/logica/compatibilidade.js";
 import { ehEstrangeiro } from "../src/logica/estrangeiros.js";
 import { escalarSozinho } from "../src/logica/escalacao.js";
+import { reabrirBrasileirao, reabrirFinais } from "./cenario-novembro.js";
 
 beforeAll(async () => {
   globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync("public/" + url, "utf8")) });
@@ -116,20 +117,39 @@ test("mata-mata ida e volta com 'vantagem: melhor_campanha': empate no agregado 
   expect(st.chaves[mata.i].vence).toEqual(pares.map(([a]) => a));
 });
 
-test("temporada atual real: Brasileirão termina com 38 jogos, ninguém perde pontos e a Chapecoense cai", () => {
-  for (const semente of [1, 2, 3]) {
-    const proj = projecaoAtual("BRA", semente);
-    const real = Object.fromEntries(D.ATUAL.BRA.tabela.map((r) => [r.k, r.pts]));
-    expect(proj.length).toBe(20);
-    proj.forEach((l) => { expect(l.j).toBe(38); expect(l.pts).toBeGreaterThanOrEqual(real[l.k]); });
-    expect(proj.slice(-4).map((l) => l.k)).toContain(porNome("BRA", "Chapecoense"));
-    // As vagas em aberto do rebaixamento saem da projeção: os 4 últimos caem
-    const r = resolverPendencias(["BRA"], semente);
-    expect([porNome("BRA", "Chapecoense"), ...r["BRA>BRB"].movem].sort()).toEqual(proj.slice(-4).map((l) => l.k).sort());
+test("temporada atual real: Brasileirão (cenário de 22/11) termina com 38 jogos, ninguém perde pontos e a Chapecoense cai", () => {
+  const acesso = D.ACESSO, atual = D.ATUAL;
+  D.ACESSO = structuredClone(acesso); D.ATUAL = structuredClone(atual);
+  reabrirBrasileirao(D.ACESSO, D.ATUAL);
+  try {
+    for (const semente of [1, 2, 3]) {
+      const proj = projecaoAtual("BRA", semente);
+      const real = Object.fromEntries(D.ATUAL.BRA.tabela.map((r) => [r.k, r.pts]));
+      expect(proj.length).toBe(20);
+      proj.forEach((l) => { expect(l.j).toBe(38); expect(l.pts).toBeGreaterThanOrEqual(real[l.k]); });
+      expect(proj.slice(-4).map((l) => l.k)).toContain(porNome("BRA", "Chapecoense"));
+      // As vagas em aberto do rebaixamento saem da projeção: os 4 últimos caem
+      const r = resolverPendencias(["BRA"], semente);
+      expect([porNome("BRA", "Chapecoense"), ...r["BRA>BRB"].movem].sort()).toEqual(proj.slice(-4).map((l) => l.k).sort());
+    }
+  } finally { D.ACESSO = acesso; D.ATUAL = atual; }
+  // Ligas encerradas (Argentina e o Brasileirão de verdade): a tabela não muda
+  for (const lg of ["ARG", "BRA"]) {
+    const t = projecaoAtual(lg, 5);
+    expect(t.map((l) => l.pts)).toEqual(t.map((l) => l.real));
   }
-  // Liga encerrada (Argentina): a tabela não muda
-  const arg = projecaoAtual("ARG", 5);
-  expect(arg.map((l) => l.pts)).toEqual(arg.map((l) => l.real));
+});
+
+test("dados de 13/12/2026: Brasileirão e Série B definidos, sem vaga em aberto", () => {
+  const caem = ["Botafogo", "Internacional", "Remo", "Chapecoense"].map((n) => porNome("BRA", n));
+  expect(projecaoAtual("BRA", 1).slice(-4).map((l) => l.k).sort()).toEqual(caem.sort());
+  const r = resolverPendencias(["BRA", "BRB"], 1);
+  expect(r["BRA>BRB"]).toBeUndefined();
+  expect(r["BRB>BRA"]).toBeUndefined();
+  const a = comporLiga("BRA", r).clubes;
+  caem.forEach((k) => expect(a).not.toContain(k));
+  ["Vila Nova FC", "Fortaleza", "Grêmio Novorizontino", "Juventude"].forEach((n) => expect(a).toContain(porNome("BRB", n)));
+  expect(a.length).toBe(20);
 });
 
 test("semente: mesma semente → mesma temporada também nos formatos especiais (Liga MX e Argentina)", () => {
@@ -226,15 +246,36 @@ test("copas: mesma semente → mesmos campeões; o calendário intercala liga e 
 });
 
 test("copas: finais pendentes de 2026 — 'Escolher campeão' muda quem entra na Libertadores", () => {
+  const copas = D.COPAS;
+  D.COPAS = structuredClone(copas);
+  reabrirFinais(D.COPAS); // sem o resultado real, a final volta a ser "Simular" / "Escolher campeão"
+  try {
+    const P = planoDe(porNome("BRA", "Flamengo"));
+    const fin = finaisPendentes().find((f) => f.id === "final_sud_2026");
+    const [a, b] = fin.jogo;
+    const Ea = criarEstado(P, { semente: 2, escolhasFinais: { final_sud_2026: a } });
+    const Eb = criarEstado(P, { semente: 2, escolhasFinais: { final_sud_2026: b } });
+    expect(Ea.finais.final_sud_2026.vence).toBe(a);
+    expect(Ea.copas.LIB.part.grupos).toContain(a);
+    expect(Eb.copas.LIB.part.grupos).toContain(b);
+    expect(Ea.copas.LIB.part.selo[a]).toBe("escolhido");
+  } finally { D.COPAS = copas; }
+});
+
+test("copas: finais de 2026 já disputadas valem o resultado real (Palmeiras, Boca e Palmeiras), sem sorteio nem escolha", () => {
   const P = planoDe(porNome("BRA", "Flamengo"));
-  const fin = finaisPendentes().find((f) => f.id === "final_sud_2026");
-  const [a, b] = fin.jogo;
-  const Ea = criarEstado(P, { semente: 2, escolhasFinais: { final_sud_2026: a } });
-  const Eb = criarEstado(P, { semente: 2, escolhasFinais: { final_sud_2026: b } });
-  expect(Ea.finais.final_sud_2026.vence).toBe(a);
-  expect(Ea.copas.LIB.part.grupos).toContain(a);
-  expect(Eb.copas.LIB.part.grupos).toContain(b);
-  expect(Ea.copas.LIB.part.selo[a]).toBe("escolhido");
+  const pal = porNome("BRA", "Palmeiras"), boca = porNome("ARG", "Boca Juniors"), gre = porNome("BRA", "Grêmio");
+  for (const semente of [1, 2]) {
+    // Escolher o outro finalista não muda nada: o jogo já aconteceu
+    const E = criarEstado(P, { semente, escolhasFinais: { final_sud_2026: porNome("BRA", "Atlético Mineiro") } });
+    expect(E.finais.final_lib_2026).toMatchObject({ modo: "real", vence: pal, placar: [1, 0] });
+    expect(E.finais.final_sud_2026).toMatchObject({ modo: "real", vence: boca, placar: [2, 0] });
+    expect(E.finais.final_cdb_2026).toMatchObject({ modo: "real", vence: pal, vice: gre });
+    expect(E.copas.LIB.part.grupos).toContain(boca);
+    expect(E.copas.LIB.part.selo[pal]).toBe("real");
+    expect(E.copas.LIB.part.selo[boca]).toBe("real");
+    expect(E.copas.LIB.part.pre).toContain(gre); // vice da Copa do Brasil (o Grêmio não caiu)
+  }
 });
 
 test("desempenho: temporada completa (com estatísticas) das ligas com formatos especiais abaixo de 300 ms", () => {
@@ -455,16 +496,21 @@ test("composição: Brasileirão 2027 sem a Chapecoense e com Novorizontino e Ju
   }
 });
 
-test("composição: 'Escolher' respeita a escolha e completa o que faltar com a simulação", () => {
-  const remo = porNome("BRA", "Remo"), cor = porNome("BRA", "Corinthians"), gre = porNome("BRA", "Grêmio");
-  const r = resolverPendencias(["BRA"], 5, { "BRA>BRB": { modo: "escolher", sel: [cor, gre, remo] }, "BRB>BRA": { modo: "escolher", sel: [porNome("BRB", "Criciúma")] } });
-  expect(r["BRA>BRB"].movem.sort()).toEqual([cor, gre, remo].sort());
-  const a = comporLiga("BRA", r).clubes;
-  expect(a).not.toContain(cor);
-  expect(a).toContain(porNome("BRB", "Criciúma"));
-  expect(r["BRB>BRA"].movem.length).toBe(2); // o outro confronto veio da simulação
-  expect(r["BRB>BRA"].incompleto).toBe(true);
-  expect(a.length).toBe(20);
+test("composição: 'Escolher' respeita a escolha e completa o que faltar com a simulação (cenário de 22/11)", () => {
+  const acesso = D.ACESSO, atual = D.ATUAL;
+  D.ACESSO = structuredClone(acesso); D.ATUAL = structuredClone(atual);
+  reabrirBrasileirao(D.ACESSO, D.ATUAL);
+  try {
+    const remo = porNome("BRA", "Remo"), cor = porNome("BRA", "Corinthians"), gre = porNome("BRA", "Grêmio");
+    const r = resolverPendencias(["BRA"], 5, { "BRA>BRB": { modo: "escolher", sel: [cor, gre, remo] }, "BRB>BRA": { modo: "escolher", sel: [porNome("BRB", "Criciúma")] } });
+    expect(r["BRA>BRB"].movem.sort()).toEqual([cor, gre, remo].sort());
+    const a = comporLiga("BRA", r).clubes;
+    expect(a).not.toContain(cor);
+    expect(a).toContain(porNome("BRB", "Criciúma"));
+    expect(r["BRB>BRA"].movem.length).toBe(2); // o outro confronto veio da simulação
+    expect(r["BRB>BRA"].incompleto).toBe(true);
+    expect(a.length).toBe(20);
+  } finally { D.ACESSO = acesso; D.ATUAL = atual; }
 });
 
 test("composição por projeção: Premier League 2027/28 com 20, sobem 3 da Championship e o selo de projeção", () => {

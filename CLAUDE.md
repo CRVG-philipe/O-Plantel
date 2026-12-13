@@ -386,6 +386,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
     - **Versão 2, etapa 3 (23/11/2026): janela da IA** (ver "Janela da IA", abaixo).
   - **Arquivos de dados** (carregados em `D.ACESSO`, `D.ZONAS`, `D.ATUAL` e `D.FORMATOS`; se falharem, o simulador volta ao comportamento da v1: composição atual, temporada atual simulada do zero, pontos corridos):
     - `public/temporada-atual.json` (**atualizar de tempos em tempos**): `{atualizado, ligas: {"<liga>": {rotulo, total_jogos, nota, tabela: [{k, j, v, e, d, gp, gc, pts}], fases?, grupos?}}}`, tabelas reais do Transfermarkt em 22/11/2026 (48 ligas; as outras 18 não estão).
+      - **Atualizado em 13/12/2026** com as tabelas finais de BRA, ARG, PER, URU (anual, 37 jogos), NOR e SWE. Ainda são de 22/11: CHI (a fonte só tinha pontos e saldo), BOL e PAR (sem fonte), COL e o resto.
       - `atual.js`, `terminarAtual(lg, rng, forca)`: parte da tabela real e cada clube joga só os `total_jogos − j` que faltam, contra adversários da mesma liga sorteados de forma equilibrada (quem enfrentou menos aquele clube vem primeiro), com mando alternado. Liga já encerrada (ARG, COL, ARG2...) não muda.
       - Usada nas projeções de acesso/rebaixamento (`ctx.linhas`/`ctx.tabela` em `composicao.js`, `projecaoAtual(lg, semente)`) e na tela "Ver tabela atual" (`#sim-ver-atual` → `PainelTabelaAtual`, tipo `simAtual`): a tabela de hoje e a projeção do fim lado a lado, com ▲▼. O estado guarda `atual: {lg, linhas: [[clube, pontos, jogos]]}` da liga do clube.
       - Ligas com Apertura/Clausura: a `tabela` é a anual (soma), usada nas decisões; `fases` e `grupos` são só para exibir (as zonas da Primera Nacional viram os grupos de 2027).
@@ -460,6 +461,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
       - Europa League e Conference: `vagas_por_pais` (próximos colocados não classificados) e completar até 36 com os mais fortes das ligas da copa, **no máximo 4 por país** (como a proteção de países da UEFA; sem isso a Europa League enchia de ingleses).
       - Copa do Brasil e copas nacionais: todos os clubes do site das ligas listadas, na composição da temporada simulada.
       - Vaga de copa nacional europeia passa ao próximo da tabela (as copas de 2026/27 não são simuladas).
+    - **Resultado real das finais:** cada final em `pendentes` pode ter `resultado: {vence, placar, pen?}`. Com ele, `resolverFinais` devolve `modo: "real"` (sem sorteio nem escolha), o selo dos classificados é "real" e a tela mostra o placar, sem os botões. Em 13/12/2026: Libertadores Palmeiras 1x0 Estudiantes, Sul-Americana Boca 2x0 Atlético-MG, Copa do Brasil Grêmio 1x2 Palmeiras.
     - **Finais pendentes de 2026** (`pendentes` da Libertadores: finais da Libertadores, Sul-Americana e Copa do Brasil): em "Antes da temporada" (`#sim-finais`), "Simular" (padrão: jogo único em campo neutro, empate nos pênaltis) ou "Escolher campeão". Guardado em `finais` e `escolhasFinais`; o `efeito` vale na classificação.
     - **Formato** (`esqueletoCopa`; etapas `ko`, `grupos` e `liga`, como as ligas):
       - Mata-mata com "fontes" (lista fixa, vencedores da fase anterior, posição num grupo, perdedores de outra copa). Byes para os mais fortes quando o número não fecha; pares sorteados; "cabeças" (1ºs x 2ºs de outro grupo, Série A x os 12 que vieram das fases 1 a 4, 9º–16º x 17º–24º, 1º–8º x vencedores do playoff). Ida e volta: o mais forte decide em casa. Copa nacional: manda o clube de divisão menor. Final única em campo neutro. Empate no agregado: disputa por pênaltis (`penaltis.js`), sem gol fora.
@@ -526,7 +528,9 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
    - Os sprites `p_*.webp` ficam como reserva por enquanto: 11 jogadores sem foto HD ainda usam o sprite. Quando não houver mais nenhum, apagar os sprites e o código de sprite em `Foto` (`src/componentes/Imagens.jsx`).
 2. Script de atualização periódica dos dados (Transfermarkt e Sofascore).
 3. Simulador: lesões, suspensões e expulsões (segundo amarelo) ficam fora.
-   - Atualizar `temporada-atual.json`, `copas.json` ("pendentes") e `acesso-rebaixamento.json` quando acabarem o Brasileirão 2026, os playoffs da Série B e as finais (Libertadores, Sul-Americana e Copa do Brasil 2026).
+   - Feito em 13/12/2026: Brasileirão (caem Botafogo, Internacional, Remo e Chapecoense), playoffs da Série B (Vila Nova e Fortaleza), as três finais, e quedas e acessos de ARG, COL, PER e CHI.
+   - Ainda em aberto em `acesso-rebaixamento.json` (o site simula ou o usuário escolhe): 2º acesso da Argentina (final do Reducido, Colón x Deportivo Madryn, 13 e 19/12), do Peru (ADA Jaén x Mannucci, 13/12) e do Chile (San Luis x Antofagasta, volta em 13/12). Quando sair o resultado, passar o vencedor para `confirmados` e apagar `pendentes`.
+   - Testes das vagas em aberto usam `testes/cenario-novembro.js`, que recria o cenário de 22/11 (Brasileirão em aberto, finais sem resultado) só durante o teste.
 4. Link compartilhável do plano e modo "desafio diário" (para depois).
 
 ## Feito

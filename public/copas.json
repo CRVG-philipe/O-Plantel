@@ -1,6 +1,6 @@
 {
  "_sobre": "Copas da temporada simulada. Classificação usa temporada-atual.json (tabelas reais de 22/11/2026, completadas com as rodadas que faltam simuladas) e acesso-rebaixamento.json. \"calendario\" = momento da temporada da liga do usuário (0 = 1ª rodada, 1 = última) em que cada fase acontece; um intervalo [a,b] espalha as rodadas da fase. Clubes de ligas que não estão no site não participam.",
- "atualizado": "2026-11-22",
+ "atualizado": "2026-12-13",
  "copas": {
   "CDB": {
    "nome": "Copa do Brasil 2027",
@@ -117,6 +117,7 @@
     ],
     "ARG": [
      "T3203",
+     "T3211",
      "T3202",
      "T3216",
      "T3217"
@@ -143,9 +144,14 @@
     ],
     "PAR": [
      "T292595"
+    ],
+    "CHI": [
+     "T3155",
+     "T3161",
+     "T3165"
     ]
    },
-   "garantidos_fonte": "Trivela, 17/11/2026 (Flamengo, Palmeiras, Cruzeiro; Belgrano, Boca, Argentinos, Rosario Central; Carabobo, Metropolitanos, La Guaira; Junior, Atl. Nacional; Independiente del Valle, Macará; Alianza Lima, Universitario; Always Ready; Recoleta)",
+   "garantidos_fonte": "Trivela, 17/11/2026 (Flamengo, Palmeiras, Cruzeiro; Belgrano, Boca, Argentinos, Rosario Central; Carabobo, Metropolitanos, La Guaira; Junior, Atl. Nacional; Independiente del Valle, Macará; Alianza Lima, Universitario; Always Ready; Recoleta); atualizado em 13/12/2026: River Plate (campeão do Clausura); Chile: Colo-Colo, Universidad de Chile e Coquimbo Unido (Copa de la Liga)",
    "pendentes": [
     {
      "id": "final_lib_2026",
@@ -156,7 +162,15 @@
      ],
      "data": "2026-11-28",
      "local": "neutro (Montevidéu)",
-     "efeito": "campeão entra na fase de grupos 2027 (se já classificado, a vaga do país passa ao próximo da tabela)"
+     "efeito": "campeão entra na fase de grupos 2027 (se já classificado, a vaga do país passa ao próximo da tabela)",
+     "resultado": {
+      "vence": "T1963",
+      "placar": [
+       1,
+       0
+      ]
+     },
+     "nota": "jogo disputado: Palmeiras 1x0 Estudiantes (gol de Ramón Sosa)"
     },
     {
      "id": "final_sud_2026",
@@ -168,7 +182,14 @@
      "data": "2026-11-21",
      "local": "neutro (Barranquilla)",
      "efeito": "campeão entra na fase de grupos 2027",
-     "nota": "jogo já disputado; resultado ainda não inserido no arquivo — o usuário pode escolher o campeão real na tela Antes da temporada"
+     "nota": "jogo disputado: Boca Juniors 2x0 Atlético Mineiro",
+     "resultado": {
+      "vence": "T3202",
+      "placar": [
+       2,
+       0
+      ]
+     }
     },
     {
      "id": "final_cdb_2026",
@@ -179,7 +200,15 @@
      ],
      "data": "2026-12-06",
      "local": "neutro (Brasília)",
-     "efeito": "campeão → grupos, vice → pré (Grêmio só vale se não cair)"
+     "efeito": "campeão → grupos, vice → pré (Grêmio só vale se não cair)",
+     "resultado": {
+      "vence": "T1963",
+      "placar": [
+       1,
+       2
+      ]
+     },
+     "nota": "jogo disputado: Grêmio 1x2 Palmeiras"
     }
    ],
    "fases": [

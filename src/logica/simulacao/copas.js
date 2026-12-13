@@ -41,6 +41,12 @@ export function resolverFinais(semente, escolhas = {}, forca = forcaRapida) {
   const out = {};
   for (const p of finaisPendentes()) {
     const [a, b] = p.jogo, esc = escolhas[p.id];
+    // Jogo já disputado (copas.json, "resultado"): vale o resultado real, sem sorteio nem escolha
+    const real = p.resultado;
+    if (real && (real.vence === a || real.vence === b)) {
+      out[p.id] = { modo: "real", vence: real.vence, vice: real.vence === a ? b : a, placar: real.placar || null, pen: real.pen || null };
+      continue;
+    }
     if (esc === a || esc === b) { out[p.id] = { modo: "escolher", vence: esc, vice: esc === a ? b : a }; continue; }
     const rng = rngDe(semente, "final2026", p.id);
     const [x, y] = sortearPlacar(rng, forca(a), forca(b), true);
@@ -86,7 +92,7 @@ function novoAdd(selo, ja, ctx, checarQueda = true) {
     return true;
   };
 }
-const seloFinal = (f) => (f?.modo === "escolher" ? "escolhido" : "projeção");
+const seloFinal = (f) => (f?.modo === "real" ? "real" : f?.modo === "escolher" ? "escolhido" : "projeção");
 
 // Libertadores: campeões de 2026 (Libertadores e Sul-Americana) em vagas extras; depois cada país pelos garantidos reais
 // e pela tabela; no Brasil, campeão e vice da Copa do Brasil 2026 (grupos e pré). Rebaixado não joga.

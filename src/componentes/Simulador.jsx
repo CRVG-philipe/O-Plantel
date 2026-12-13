@@ -563,9 +563,16 @@ function CopasAntes({ estado, k, refazer }) {
 
       {finais.length > 0 && (
         <section className="sec" id="sim-finais">
-          <h2><span>Finais de 2026 em aberto</span><span>valem vagas na Libertadores</span></h2>
+          <h2><span>{finais.every((f) => estado.finais[f.id].modo === "real") ? "Finais de 2026" : "Finais de 2026 em aberto"}</span><span>valem vagas na Libertadores</span></h2>
           {finais.map((f) => {
             const r = estado.finais[f.id], [a, b] = f.jogo;
+            if (r.modo === "real") return (
+              <div className="card sim-pend" key={f.id} id={"final-" + f.id}>
+                <div className="sim-pend-cab"><b>{f.nome}</b> <span className="sim-selo">real</span><small>{dataBr(f.data)} · {f.local}</small></div>
+                <p className="sim-final-res"><Escudo k={a} z={20} /> {nomeClube(a)} {r.placar && <b className="num">{r.placar[0]} × {r.placar[1]}</b>} {nomeClube(b)} <Escudo k={b} z={20} />{Array.isArray(r.pen) ? ` (${r.pen[0]}×${r.pen[1]} nos pênaltis)` : ""} → <b>{nomeClube(r.vence)}</b> campeão</p>
+                <p className="note sim-conta">{f.efeito}</p>
+              </div>
+            );
             return (
               <div className="card sim-pend" key={f.id} id={"final-" + f.id}>
                 <div className="sim-pend-cab"><b>{f.nome}</b><small>{dataBr(f.data)} · {f.local}{f.nota ? " · " + f.nota : ""}</small></div>

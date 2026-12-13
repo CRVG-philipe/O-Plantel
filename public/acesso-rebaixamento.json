@@ -1,6 +1,6 @@
 {
  "_sobre": "Composição das ligas na temporada simulada (2027 ou 27/28). 'confirmados' = já definidos na vida real (fonte e data em 'fonte'). 'pendentes' = vagas ainda em aberto: o site resolve uma única vez por simulação (ou o usuário escolhe). Quando 'modo' é 'projecao', a temporada atual ainda está no meio: o site parte da classificação REAL de temporada-atual.json e simula só os jogos que faltam (com os elencos atuais) para decidir quem sobe e quem desce, e avisa que é uma projeção.",
- "atualizado": "2026-11-22",
+ "atualizado": "2026-12-13",
  "pares": [
   {
    "de": "BRA",
@@ -8,21 +8,13 @@
    "tipo": "rebaixamento",
    "n": 4,
    "confirmados": [
-    "T21845"
+    "T21845",
+    "T2012",
+    "T1966",
+    "T1958"
    ],
-   "pendentes": {
-    "vagas": 3,
-    "candidatos": [
-     "T2012",
-     "T1957",
-     "T5926",
-     "T1966",
-     "T21982",
-     "T1962"
-    ],
-    "como": "simular as rodadas que faltam a partir da tabela real de temporada-atual.json (BRA); os 4 últimos caem"
-   },
-   "fonte": "Chapecoense rebaixada matematicamente; demais vagas abertas (nov/2026)"
+   "pendentes": null,
+   "fonte": "Brasileirão 2026 encerrado: Botafogo (17º), Internacional (18º), Remo (19º) e Chapecoense (20º) rebaixados"
   },
   {
    "de": "BRB",
@@ -31,23 +23,12 @@
    "n": 4,
    "confirmados": [
     "T135514",
-    "T1980"
+    "T1980",
+    "T2021",
+    "T2020"
    ],
-   "pendentes": {
-    "vagas": 2,
-    "playoffs": [
-     [
-      "T2021",
-      "T7314"
-     ],
-     [
-      "T2020",
-      "T1984"
-     ]
-    ],
-    "como": "mata-mata ida e volta; mando de campo do melhor colocado (o primeiro de cada par); empate no agregado = classifica o melhor colocado"
-   },
-   "fonte": "Novorizontino campeão e Juventude vice; playoffs Vila Nova x Atlético-GO e Fortaleza x Criciúma (nov/2026)"
+   "pendentes": null,
+   "fonte": "Série B 2026: Novorizontino e Juventude direto; Vila Nova (3x1 no Atlético-GO) e Fortaleza (2x1 no Criciúma) nos playoffs"
   },
   {
    "de": "BRB",
@@ -178,74 +159,128 @@
    "para": "ARG2",
    "tipo": "rebaixamento",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
    "usar_temporada_atual": true,
-   "nota": "ARG: 2 caem (pior da tabela anual + 2º pior como aproximação dos promedios). ARG2: campeão da final entre líderes de zona + vencedor do Reducido (aproximado pelos 2 melhores da tabela somada)."
+   "confirmados": [
+    "T36836",
+    "T266694"
+   ],
+   "pendentes": null,
+   "fonte": "Liga Profesional 2026: Aldosivi e Estudiantes (RC) rebaixados (promedios)"
   },
   {
    "de": "ARG2",
    "para": "ARG",
    "tipo": "acesso",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
    "usar_temporada_atual": true,
-   "nota": "ARG: 2 caem (pior da tabela anual + 2º pior como aproximação dos promedios). ARG2: campeão da final entre líderes de zona + vencedor do Reducido (aproximado pelos 2 melhores da tabela somada)."
+   "confirmados": [
+    "T6074"
+   ],
+   "pendentes": {
+    "vagas": 1,
+    "playoffs": [
+     [
+      "T3207",
+      "T222120"
+     ]
+    ],
+    "como": "final do Torneo Reducido, ida e volta (13 e 19/12/2026)"
+   },
+   "fonte": "Primera Nacional 2026: Godoy Cruz campeão (3x1 no Tristán Suárez); 2ª vaga na final do Reducido, Colón x Deportivo Madryn (13 e 19/12/2026)"
   },
   {
    "de": "COL",
    "para": "COL2",
    "tipo": "rebaixamento",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T6107",
+    "T89370"
+   ],
+   "pendentes": null,
+   "fonte": "Liga BetPlay 2026: Boyacá Chicó e Jaguares rebaixados (promedios)"
   },
   {
    "de": "COL2",
    "para": "COL",
    "tipo": "acesso",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T6110",
+    "T6119"
+   ],
+   "pendentes": null,
+   "fonte": "Primera B 2026: Deportes Quindío (1º da reclassificação) e Real Cartagena (2x1 no Envigado)"
   },
   {
    "de": "PER",
    "para": "PER2",
    "tipo": "rebaixamento",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T1082002",
+    "T87854"
+   ],
+   "pendentes": null,
+   "fonte": "Liga 1 2026: FC Cajamarca e UTC rebaixados"
   },
   {
    "de": "PER2",
    "para": "PER",
    "tipo": "acesso",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T5282"
+   ],
+   "pendentes": {
+    "vagas": 1,
+    "playoffs": [
+     [
+      "T511207",
+      "T252245"
+     ]
+    ],
+    "como": "jogo do subcampeonato (13/12/2026)"
+   },
+   "fonte": "Liga 2 2026: Universidad San Martín campeã; 2ª vaga em ADA Jaén x Carlos A. Mannucci (13/12/2026)"
   },
   {
    "de": "CHI",
    "para": "CHI2",
    "tipo": "rebaixamento",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T48242",
+    "T5034"
+   ],
+   "pendentes": null,
+   "fonte": "Liga de Primera 2026: Unión La Calera e Universidad de Concepción rebaixados"
   },
   {
    "de": "CHI2",
    "para": "CHI",
    "tipo": "acesso",
    "n": 2,
-   "modo": "projecao",
-   "aproximado": true,
-   "usar_temporada_atual": true
+   "usar_temporada_atual": true,
+   "confirmados": [
+    "T3159"
+   ],
+   "pendentes": {
+    "vagas": 1,
+    "playoffs": [
+     [
+      "T39220",
+      "T5601"
+     ]
+    ],
+    "como": "final da liguilla, ida e volta (ida: Antofagasta 1x2 San Luis)"
+   },
+   "fonte": "Liga de Ascenso 2026: Cobreloa campeão; 2ª vaga na final da liguilla, San Luis x Antofagasta (ida 2x1 para o San Luis; volta 13/12/2026)"
   }
  ],
  "_outras_ligas": "Ligas sem par no site (ex.: POR, NED, MLS, SAU) mantêm a mesma composição na temporada simulada."
