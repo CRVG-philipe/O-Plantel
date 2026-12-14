@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { D } from "../logica/dados.js";
 import { FORMS, corDoSetor } from "../logica/constantes.js";
 import { rotuloVaga } from "../logica/compatibilidade.js";
-import { short } from "../logica/formato.js";
+import { minutoDoGol, short } from "../logica/formato.js";
 import { Escudo, LogoLiga } from "./Imagens.jsx";
 import { Avatar, Ovr, Pos } from "./Jogador.jsx";
 import { dinheiro } from "../logica/dinheiro.js";
@@ -978,8 +978,8 @@ function Jogos({ estado, total: totalLiga, k, plano, jogarAoVivo, comp = "liga" 
                 {pen && <span className="sim-jogo-pen num">Pênaltis: {pen.placar[0]} × {pen.placar[1]} · passa o {nomeClube(pen.vence)}</span>}
                 {ab && (ev.length > 0 || exp.length > 0) && (
                   <div className="sim-gols">
-                    <ul>{ev.filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{e[0]}'</span> {nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>}</li>)}</ul>
-                    <ul>{ev.filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>} <span className="num mute">{e[0]}'</span></li>)}</ul>
+                    <ul>{ev.filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{minutoDoGol(e)}</span> {nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>}</li>)}</ul>
+                    <ul>{ev.filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nomeJog(plano, e[2])}{e[3] && <span className="mute"> ({nomeJog(plano, e[3])})</span>} <span className="num mute">{minutoDoGol(e)}</span></li>)}</ul>
                     {exp.length > 0 && [0, 1].map((lado) => (
                       <ul key={"exp" + lado} className="sim-expulsos">{exp.filter((x) => x[1] === lado).map((x) => <li key={x[2]}>{lado ? <>{nomeJog(plano, x[2])} <i className="av-cartao-vermelho" aria-label="expulso"></i> <span className="num mute">{x[0]}'</span></> : <><span className="num mute">{x[0]}'</span> <i className="av-cartao-vermelho" aria-label="expulso"></i> {nomeJog(plano, x[2])}</>}</li>)}</ul>
                     ))}

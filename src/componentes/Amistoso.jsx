@@ -6,7 +6,7 @@
 // Os últimos 12 amistosos ficam em "plantel:amistosos". Lógica em logica/amistoso.js e logica/comparar.js.
 import { useMemo, useRef, useState } from "react";
 import { D } from "../logica/dados.js";
-import { short } from "../logica/formato.js";
+import { minutoDoGol, short } from "../logica/formato.js";
 import { montarLado, previsaoDoJogo, rotuloCurto, titularesPorSetor } from "../logica/comparar.js";
 import { guardarNoHistorico, jogarAmistoso, lerHistorico, limparHistorico, melhorEmCampo } from "../logica/amistoso.js";
 import { estatisticasAte } from "../logica/simulacao/narracao.js";
@@ -210,8 +210,8 @@ function FimDoJogo({ partida }) {
         </div>
         {pen && <span className="av-pen num" id="ami-pen">Pênaltis {pen.placar[0]} – {pen.placar[1]} · {nomes[pen.vence]} vence</span>}
         <div className="ami-gols">
-          <ul>{jogo[4].filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{e[0]}'</span> {nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>}</li>)}</ul>
-          <ul className="b">{jogo[4].filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>} <span className="num mute">{e[0]}'</span></li>)}</ul>
+          <ul>{jogo[4].filter((e) => e[1] === 0).map((e, n) => <li key={n}><span className="num mute">{minutoDoGol(e)}</span> {nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>}</li>)}</ul>
+          <ul className="b">{jogo[4].filter((e) => e[1] === 1).map((e, n) => <li key={n}>{nome(e[2])}{e[3] && <span className="mute"> ({nome(e[3])})</span>} <span className="num mute">{minutoDoGol(e)}</span></li>)}</ul>
         </div>
         {(jogo[6] || []).some((c) => c[3] >= 2) && (
           <div className="ami-gols ami-expulsos" id="ami-expulsos">

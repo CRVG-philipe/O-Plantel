@@ -10,7 +10,7 @@ import { escalarClube, escalarPlano } from "../src/logica/simulacao/escalar.js";
 import { comporLiga, ligaNaTemporada, projecaoAtual, resolverPendencias, rotuloLiga, zonasDaLiga } from "../src/logica/simulacao/composicao.js";
 import { classificacao, fecharRodada, garantirRodada, montarEsqueleto, titulos } from "../src/logica/simulacao/formatos.js";
 import { campeaoDe, criarEstado, datasDe, esqCopa, jogarProximoJogo, jogoAoVivo, montarTimes, narracao, simularAte, tabelaAtual, totalRodadas } from "../src/logica/simulacao/temporada.js";
-import { FRASES, estatisticasAte } from "../src/logica/simulacao/narracao.js";
+import { FRASES, estatisticasAte, narrarJogo } from "../src/logica/simulacao/narracao.js";
 import { disputarPenaltis, ladoDosPenaltis } from "../src/logica/simulacao/penaltis.js";
 import { finaisPendentes } from "../src/logica/simulacao/copas.js";
 import { elencoAtual, novoPlano } from "../src/logica/elenco.js";
@@ -369,7 +369,7 @@ test("força: penalidade de improviso e o peso do banco", () => {
   expect(comBanco - certo).toBeCloseTo(1, 5);
 });
 
-test("expulsões: ~0,22 por jogo, segundo amarelo ou vermelho direto, o expulso some do jogo e o time com um a menos piora", () => {
+test("expulsões: ~0,12 por jogo, segundo amarelo ou vermelho direto, o expulso some do jogo e o time com um a menos piora", () => {
   const a = escalarClube(porNome("BRA", "Palmeiras"), "BRA"), b = escalarClube(porNome("BRA", "Flamengo"), "BRA");
   let jogos = 0, vermelhos = 0, segundos = 0;
   for (let s = 0; s < 3000; s++) {
@@ -397,8 +397,9 @@ test("expulsões: ~0,22 por jogo, segundo amarelo ou vermelho direto, o expulso 
     }
   }
   const porJogo = vermelhos / jogos;
-  expect(porJogo).toBeGreaterThan(0.15);
-  expect(porJogo).toBeLessThan(0.3);
+  // ~0,12 expulsão por jogo (uma a cada ~8 jogos), como entre a Premier League e a Serie A
+  expect(porJogo).toBeGreaterThan(0.08);
+  expect(porJogo).toBeLessThan(0.16);
   expect(segundos / vermelhos).toBeGreaterThan(0.2);
   expect(segundos / vermelhos).toBeLessThan(0.7);
   // Com um a menos, o time faz menos gols e sofre mais (times iguais, 20.000 jogos só de placar)
@@ -709,7 +710,7 @@ test("lance a lance: 8 a 14 lances além dos gols, 6+ frases por tipo, gol pela 
     expect(n.lances.every((x) => x.txt && !x.txt.includes("{"))).toBe(true);
     // Acréscimos e ordem
     expect(n.acrescimos[0]).toBeGreaterThanOrEqual(1); expect(n.acrescimos[0]).toBeLessThanOrEqual(4);
-    expect(n.acrescimos[1]).toBeGreaterThanOrEqual(2); expect(n.acrescimos[1]).toBeLessThanOrEqual(6);
+    expect(n.acrescimos[1]).toBeGreaterThanOrEqual(3); expect(n.acrescimos[1]).toBeLessThanOrEqual(7);
     expect(n.lances.every((x, k) => k === 0 || n.lances[k - 1].t <= x.t)).toBe(true);
     // Estatísticas do fim: coerentes com os lances
     const s = estatisticasAte(n);
@@ -764,4 +765,55 @@ test("pênaltis: disputa de verdade (5 cobranças e morte súbita), guardada no 
     }
   }
   expect(achou).toBeGreaterThan(0);
+});
+test("cartões realistas: ~3,2 amarelos por jogo, mais no 2º tempo; expulsões raras e quase sempre depois do intervalo", () => {
+  const POS = ["GOL", "LD", "ZAG", "ZAG", "LE", "VOL", "MC", "MEI", "PE", "CA", "PD"];
+  const time = (l) => ({ forca: 75, onze: POS.map((pos, i) => ({ vaga: pos, p: { id: l + i, pos, ovr: 75, a: 26 } })), banco: [] });
+  let am = 0, am1t = 0, verm = 0, verm1t = 0;
+  const N = 5000;
+  for (let s = 0; s < N; s++) {
+    for (const [m, , , tipo] of jogarPartida(rngDe(11, s), time("a"), time("b")).cartoes) {
+      if (tipo === 1) { am++; if (m <= 45) am1t++; } else { verm++; if (m <= 45) verm1t++; }
+    }
+  }
+  expect(am / N).toBeGreaterThan(2.9);
+  expect(am / N).toBeLessThan(3.5);
+  expect(am1t / am).toBeLessThan(0.45); // a maioria dos amarelos sai no 2º tempo
+  expect(verm / N).toBeLessThan(0.16);
+  expect(verm1t / verm).toBeLessThan(0.4);
+});
+
+test("acréscimos: sai gol nos acréscimos (45+X' e 90+X'), o lance a lance mostra e o relógio vai até ele", () => {
+  const POS = ["GOL", "LD", "ZAG", "ZAG", "LE", "VOL", "MC", "MEI", "PE", "CA", "PD"];
+  const jogs = {};
+  const time = (l) => ({ forca: 75, onze: POS.map((pos, i) => ({ vaga: pos, p: (jogs[l + i] = { id: l + i, n: "Jogador " + l + i, pos, ovr: 75, a: 26 }) })), banco: [] });
+  let gols = 0, acr1 = 0, acr2 = 0, conferidos = 0;
+  const N = 4000;
+  for (let s = 0; s < N; s++) {
+    const a = time("a"), b = time("b");
+    const r = jogarPartida(rngDe(13, s), a, b);
+    for (const e of r.eventos) {
+      gols++;
+      if (!e[4]) { expect(e[0]).toBeGreaterThanOrEqual(1); expect(e[0]).toBeLessThanOrEqual(90); continue; }
+      expect([45, 90]).toContain(e[0]);
+      expect(e[4]).toBeLessThanOrEqual(r.acrescimos[e[0] === 45 ? 0 : 1]);
+      if (e[0] === 45) acr1++; else acr2++;
+      // Lance a lance do jogo com gol nos acréscimos: o gol aparece como 45+X/90+X e antes do intervalo/fim
+      if (conferidos < 20) {
+        conferidos++;
+        const narr = narrarJogo(rngDe(14, s), ["A", "B", r.gc, r.gf, r.eventos, r.subs, r.cartoes], [a, b], (id) => jogs[id], (k) => k);
+        const gol = narr.lances.find((x) => x.tipo === "gol" && x.min === e[0] && x.acr === e[4]);
+        expect(gol).toBeTruthy();
+        const marco = narr.lances.find((x) => x.marco === (e[0] === 45 ? "intervalo" : "fim"));
+        expect(gol.t).toBeLessThan(marco.t);
+        expect(narr.acrescimos[e[0] === 45 ? 0 : 1]).toBeGreaterThanOrEqual(e[4]);
+      }
+    }
+  }
+  // Como no futebol de verdade: ~2% dos gols nos acréscimos do 1º tempo e ~4% nos do 2º
+  expect(acr1 / gols).toBeGreaterThan(0.01);
+  expect(acr1 / gols).toBeLessThan(0.04);
+  expect(acr2 / gols).toBeGreaterThan(0.025);
+  expect(acr2 / gols).toBeLessThan(0.07);
+  console.log("gols nos acréscimos:", (100 * acr1 / gols).toFixed(1) + "% (1º tempo),", (100 * acr2 / gols).toFixed(1) + "% (2º)");
 });

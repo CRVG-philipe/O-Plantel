@@ -13,7 +13,7 @@
 //   agenda, chaves, grupos  rodadas geradas até agora (com a etapa de cada uma), confrontos dos mata-matas e grupos
 //                        (ver formatos.js); as rodadas de cada etapa só existem depois que ela começa
 //   atual                projeção da temporada atual da liga do clube: { lg, linhas: [[clube, pontos finais, jogos]] }
-//   resultados           [rodada: [[casa, fora, gols casa, gols fora, eventos: [[minuto, lado, autor, assistência]]]]]
+//   resultados           [rodada: [[casa, fora, gols casa, gols fora, eventos: [[minuto, lado, autor, assistência, acr?]]]]] (acr: gol nos acréscimos, 90+3' = [90, ..., 3])
 //                        (jogos do seu clube: + subs [[minuto, lado, sai, entra]] + cartões [[minuto, lado, id]])
 //   estatisticas         { "<id do jogador>": [jogos, gols, assistências, soma das notas × 10, clube] } (todas as competições)
 //   estatComp            { "liga"|"<copa>": { mesmo formato } } (por competição)

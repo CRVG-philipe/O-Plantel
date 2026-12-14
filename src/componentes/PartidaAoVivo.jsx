@@ -8,7 +8,7 @@
 // onFim (chamado uma vez, quando o relógio chega ao fim), folga (texto quando o clube não joga nesta rodada).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { D } from "../logica/dados.js";
-import { short } from "../logica/formato.js";
+import { instanteDoGol, short } from "../logica/formato.js";
 import { TIPOS_GOL, estatisticasAte } from "../logica/simulacao/narracao.js";
 import { VELOCIDADES, lerVelocidade, salvarVelocidade } from "../logica/simulacao/temporada.js";
 import { Escudo } from "./Imagens.jsx";
@@ -141,7 +141,7 @@ export default function PartidaAoVivo({ clubes, nomes, jogo, narr, jogador, rotu
   }, [festa]); // eslint-disable-line
   const pular = () => { vistos.current = narr ? narr.lances.filter((x) => x.tipo === "gol").length : 0; setFesta(null); setP(passos.length - 1); };
   const mudarVel = (v) => { setVel(v); salvarVelocidade(v); };
-  const placar = (j) => [j[4].filter((e) => e[1] === 0 && e[0] <= t).length, j[4].filter((e) => e[1] === 1 && e[0] <= t).length];
+  const placar = (j) => [j[4].filter((e) => e[1] === 0 && instanteDoGol(e) <= t).length, j[4].filter((e) => e[1] === 1 && instanteDoGol(e) <= t).length];
   const feed = narr ? narr.lances.filter((x) => x.t <= t).reverse() : [];
   const [a, b] = jogo ? placar(jogo) : [0, 0];
   const stats = narr ? estatisticasAte(narr, t) : null;
@@ -167,7 +167,7 @@ export default function PartidaAoVivo({ clubes, nomes, jogo, narr, jogador, rotu
         <div className="av-linha" aria-hidden="true">
           <i style={{ width: (minAtual / 90) * 100 + "%" }}></i>
           {/* Cada gol só aparece na linha quando acontece (antes disso, entregaria o placar) */}
-          {jogo && jogo[4].filter((e) => e[0] <= t).map((e, n) => <s key={n} className={e[1] ? "b" : "a"} style={{ left: (e[0] / 90) * 100 + "%" }}></s>)}
+          {jogo && jogo[4].filter((e) => instanteDoGol(e) <= t).map((e, n) => <s key={n} className={e[1] ? "b" : "a"} style={{ left: (e[0] / 90) * 100 + "%" }}></s>)}
         </div>
       </div>
 

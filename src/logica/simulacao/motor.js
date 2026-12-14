@@ -43,7 +43,7 @@ export function calcularForca(onze, banco) {
 // 5. Jogo em 6 blocos de 15 minutos (cada um com 1/6 dos λ). Controle de jogo: quando um time abre 3 gols de vantagem,
 //    o λ dele cai CONTROLE[0] (45%) e o do adversário sobe CONTROLE[1] (10%) no resto da partida.
 // 6. Expulsões (13/12/2026): cada time leva Poisson(VERMELHO.POR_TIME) cartões vermelhos (no máximo 2), num minuto
-//    sorteado. Do minuto da expulsão em diante, o λ de quem ficou com um a menos é multiplicado por VERMELHO.PROPRIO e o
+//    sorteado (mais provável no 2º tempo, minutoDoCartao). Do minuto da expulsão em diante, o λ de quem ficou com um a menos é multiplicado por VERMELHO.PROPRIO e o
 //    do adversário por VERMELHO.ADVERSARIO (os blocos são cortados no minuto do cartão). Quem foi expulso e se foi o
 //    segundo amarelo ou o vermelho direto é decidido em jogarPartida.
 // Calibração: testes/simulacao.test.js e a página escondida ?debug-motor (calibracao.js), 1.000 Brasileirões.
@@ -55,9 +55,15 @@ export function calcularForca(onze, banco) {
 // Versão anterior (mesmo dia): RUIDO 1,5, ESCALA 7, K 0,063, BASE 1,41/1,02, COMUM 0,1.
 export const MOTOR = { RUIDO: 0.7, ESCALA: 5, K: 0.095, BASE_CASA: 1.37, BASE_FORA: 0.98, BASE_NEUTRO: 1.175, COMUM: 0.15, TETO: 3.2, PISO: 0.15, CONTROLE: [0.55, 1.1] };
 const BLOCOS = 6;
-// Expulsões: média de vermelhos por time no jogo (~0,22 por jogo somando os dois, como nas ligas principais) e o efeito
-// de jogar com um a menos (λ do time × 0,72; do adversário × 1,22) a partir do minuto do cartão
-export const VERMELHO = { POR_TIME: 0.11, PROPRIO: 0.72, ADVERSARIO: 1.22 };
+// Acréscimos de cada tempo: [mínimo, máximo] em minutos
+export const ACRESCIMOS = [[1, 4], [3, 7]];
+// Expulsões: média de vermelhos por time no jogo e o efeito de jogar com um a menos (λ do time × 0,72; do adversário
+// × 1,22) a partir do minuto do cartão. Em 14/12/2026 caiu de 0,11 para 0,06 (~0,12 por jogo somando os dois: uma
+// expulsão a cada ~8 jogos, entre a Premier League/Bundesliga e a Serie A; ~2 por time numa temporada de 38 rodadas).
+export const VERMELHO = { POR_TIME: 0.06, PROPRIO: 0.72, ADVERSARIO: 1.22 };
+// Minuto de um cartão: mais comum no fim do jogo, como no futebol de verdade (o jogo fica mais nervoso e os jogadores,
+// cansados). minuto = 1 + 89 × u^expoente: com 0,75, ~40% dos amarelos saem no 1º tempo; com 0,6, ~30% das expulsões.
+export const minutoDoCartao = (rng, expoente) => 1 + Math.floor(89 * Math.pow(rng(), expoente));
 const limitar = (l) => Math.min(MOTOR.TETO, Math.max(MOTOR.PISO, l));
 export const comprimir = (d) => MOTOR.ESCALA * Math.tanh(d / MOTOR.ESCALA);
 // λ sem a forma do dia (Fc e Ff já podem vir com ela)
@@ -66,8 +72,11 @@ export function lambdas(Fc, Ff, neutro = false) {
   if (neutro) return [limitar(MOTOR.BASE_NEUTRO * Math.exp(K * d)), limitar(MOTOR.BASE_NEUTRO * Math.exp(-K * d))];
   return [limitar(MOTOR.BASE_CASA * Math.exp(K * d)), limitar(MOTOR.BASE_FORA * Math.exp(-K * d))];
 }
-// O jogo em blocos de 15 minutos. comMinutos = true também sorteia o minuto de cada gol.
-// Devolve { gc, gf, gols: [[minuto, lado]] (com comMinutos), vermelhos: [[minuto, lado]] }
+// O jogo em blocos de 15 minutos. comMinutos = true também sorteia o minuto de cada gol e os acréscimos.
+// Acréscimos (14/12/2026): 1 a 4 minutos no 1º tempo e 3 a 7 no 2º (ACRESCIMOS). Os gols do último pedaço de cada tempo
+// (31'–45' e 76'–90') podem cair neles: o minuto é sorteado entre os minutos do pedaço + os de acréscimo (o NÚMERO de
+// gols não muda; só o minuto). Gol nos acréscimos = minuto 45 ou 90 com o 3º campo acr (45+2' = [45, lado, 2]).
+// Devolve { gc, gf, gols: [[minuto, lado, acr?]] (com comMinutos), vermelhos: [[minuto, lado]], acrescimos: [1º, 2º] }
 export function jogarBlocos(rng, Fc, Ff, neutro = false, comMinutos = false) {
   const fc = Fc + MOTOR.RUIDO * normal(rng), ff = Ff + MOTOR.RUIDO * normal(rng);
   const [lc, lf] = lambdas(fc, ff, neutro);
@@ -78,9 +87,10 @@ export function jogarBlocos(rng, Fc, Ff, neutro = false, comMinutos = false) {
   const vermelhos = [];
   for (const lado of [0, 1]) {
     const n = Math.min(2, poisson(rng, VERMELHO.POR_TIME));
-    for (let i = 0; i < n; i++) vermelhos.push([1 + Math.floor(rng() * 89), lado]);
+    for (let i = 0; i < n; i++) vermelhos.push([minutoDoCartao(rng, 0.6), lado]);
   }
   vermelhos.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const acrescimos = comMinutos ? ACRESCIMOS.map(([a, b]) => a + Math.floor(rng() * (b - a + 1))) : null;
   for (let b = 0; b < BLOCOS; b++) {
     // Controle de jogo: quem abre 3 gols tira o pé (uma vez só, no resto da partida)
     if (!freio && Math.abs(gc - gf) >= 3) {
@@ -96,9 +106,14 @@ export function jogarBlocos(rng, Fc, Ff, neutro = false, comMinutos = false) {
       if (frac > 0) {
         const x = poisson(rng, (pc / BLOCOS) * frac), y = poisson(rng, (pf / BLOCOS) * frac), z = comum > 0 ? poisson(rng, (comum / BLOCOS) * frac) : 0;
         if (comMinutos) {
-          const min = () => de + 1 + Math.floor(rng() * (ate - de));
-          for (let i = 0; i < x + z; i++) gols.push([min(), 0]);
-          for (let i = 0; i < y + z; i++) gols.push([min(), 1]);
+          // Último pedaço do 1º tempo (bloco 3) ou do 2º (bloco 6): os acréscimos entram no sorteio do minuto
+          const acr = ate === fim && (b === 2 || b === 5) ? acrescimos[b === 2 ? 0 : 1] : 0;
+          const gol = (lado) => {
+            const k = Math.floor(rng() * (ate - de + acr));
+            gols.push(k < ate - de ? [de + 1 + k, lado] : [fim, lado, k - (ate - de) + 1]);
+          };
+          for (let i = 0; i < x + z; i++) gol(0);
+          for (let i = 0; i < y + z; i++) gol(1);
         }
         gc += x + z; gf += y + z;
       }
@@ -111,8 +126,8 @@ export function jogarBlocos(rng, Fc, Ff, neutro = false, comMinutos = false) {
     // Expulsão exatamente no limite do bloco (minuto 15, 30...): vale a partir do bloco seguinte
     for (const [m, lado] of vermelhos) if (m === fim) { if (lado === 0) { pc *= VERMELHO.PROPRIO; pf *= VERMELHO.ADVERSARIO; } else { pf *= VERMELHO.PROPRIO; pc *= VERMELHO.ADVERSARIO; } }
   }
-  if (comMinutos) gols.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { gc, gf, gols, vermelhos };
+  if (comMinutos) gols.sort((a, b) => a[0] - b[0] || (a[2] || 0) - (b[2] || 0) || a[1] - b[1]);
+  return { gc, gf, gols, vermelhos, acrescimos };
 }
 export function sortearPlacar(rng, Fc, Ff, neutro = false) {
   const { gc, gf } = jogarBlocos(rng, Fc, Ff, neutro);
@@ -124,7 +139,9 @@ export const PESO_GOL = { CA: 5, SA: 4, PE: 3.5, PD: 3.5, MEI: 3, ME: 2.5, MD: 2
 export const PESO_ASSIST = { MEI: 4, PE: 3.5, PD: 3.5, ME: 3, MD: 3, SA: 3, MC: 2.5, LE: 2, LD: 2, CA: 2, VOL: 1.2, ZAG: 0.5, GOL: 0.1 };
 // Chance relativa de levar cartão amarelo, por posição
 export const PESO_CARTAO = { VOL: 1.6, ZAG: 1.4, LD: 1.2, LE: 1.2, MC: 1.1, MD: 0.9, ME: 0.9, MEI: 0.8, PE: 0.8, PD: 0.8, SA: 0.8, CA: 0.9, GOL: 0.3 };
-export const AMARELOS_POR_TIME = 1.9; // média de amarelos por time no jogo (Poisson)
+// Média de amarelos por time no jogo (Poisson). Em 14/12/2026 caiu de 1,9 para 1,6 (~3,2 por jogo, mais os segundos
+// amarelos: perto da Premier League e da Bundesliga, abaixo de LaLiga e da Serie A).
+export const AMARELOS_POR_TIME = 1.6;
 export const MAX_TROCAS = 5;
 const OFENSIVO = { gol: 0, def: 1, mei: 2, ata: 3 };
 const golsPorJogo = (p) => (p.st && p.st[0] > 0 ? p.st[1] / p.st[0] : 0);
@@ -159,10 +176,11 @@ function paradasDo(rng, lado, gols) {
   return paradas;
 }
 
-// Jogo completo. Devolve { gc, gf, eventos: [[minuto, lado (0 casa, 1 fora), id do autor, id da assistência]],
+// Jogo completo. Devolve { gc, gf, eventos: [[minuto, lado (0 casa, 1 fora), id do autor, id da assistência, acr?]]
+// (acr = minutos de acréscimo, só nos gols dos acréscimos: 90+3' = [90, lado, autor, assist, 3]), acrescimos,
 // jogadores: [[id, lado, gols, assistências, nota]], subs: [[minuto, lado, id de quem sai, id de quem entra]],
 // cartoes: [[minuto, lado, id, tipo]] } (tipo 1 = amarelo, 2 = segundo amarelo (expulso), 3 = vermelho direto).
-// Expulsões: o minuto vem do jogarBlocos; o expulso é, em 55% das vezes, alguém que já tinha amarelo (segundo amarelo)
+// Expulsões: o minuto vem do jogarBlocos; o expulso é, em 80% das vezes (se houver), alguém que já tinha amarelo (segundo amarelo)
 // e, nas outras (ou se ninguém tinha amarelo), um vermelho direto (peso da posição; goleiro raramente). Quem é expulso
 // deixa o campo sem substituto. Goleiro expulso: se ainda houver troca e goleiro no banco, ele entra no lugar de um
 // jogador de linha (o time continua com um a menos).
@@ -173,7 +191,7 @@ function paradasDo(rng, lado, gols) {
 // amarelo, depois a menor nota parcial, depois o mais velho (cansaço); nunca o goleiro. Perdendo: entra o mais ofensivo
 // compatível; ganhando por 2+: o mais defensivo compatível; senão, o de maior overall (ideal antes de boa).
 export function jogarPartida(rng, casa, fora, neutro = false) {
-  const { gc, gf, gols, vermelhos } = jogarBlocos(rng, casa.forca, fora.forca, neutro, true);
+  const { gc, gf, gols, vermelhos, acrescimos } = jogarBlocos(rng, casa.forca, fora.forca, neutro, true);
   const lados = [casa, fora].map((time) => ({
     time,
     campo: time.onze.map(({ vaga, p }, i) => (p ? { p, vaga, i, entra: 0, sai: 90, g: 0, a: 0, am: 0, forma: (rng() - 0.5) * 0.6 } : null)).filter(Boolean),
@@ -181,14 +199,14 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
     trocas: 0,
   }));
   // Linha do tempo: gols, cartões e paradas, em ordem de minuto (no mesmo minuto: parada, depois gol, depois cartão)
-  const linha = gols.map(([m, lado]) => ({ m, o: 1, tipo: "gol", lado }));
+  const linha = gols.map(([m, lado, acr = 0]) => ({ m, acr, o: 1, tipo: "gol", lado }));
   lados.forEach((L, lado) => {
     const n = poisson(rng, AMARELOS_POR_TIME);
-    for (let c = 0; c < n; c++) linha.push({ m: 1 + Math.floor(rng() * 90), o: 2, tipo: "cartao", lado });
+    for (let c = 0; c < n; c++) linha.push({ m: minutoDoCartao(rng, 0.75), o: 2, tipo: "cartao", lado });
     paradasDo(rng, lado, gols).forEach((m, j) => linha.push({ m, o: 0, tipo: "parada", lado, j }));
   });
   for (const [m, lado] of vermelhos) linha.push({ m, o: 3, tipo: "vermelho", lado });
-  linha.sort((a, b) => a.m - b.m || a.o - b.o || a.lado - b.lado);
+  linha.sort((a, b) => a.m - b.m || (a.acr || 0) - (b.acr || 0) || a.o - b.o || a.lado - b.lado);
 
   const eventos = [], subs = [], cartoes = [];
   const placar = [0, 0];
@@ -206,7 +224,9 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
       if (autor) autor.g++;
       if (assist) assist.a++;
       placar[ev.lado]++;
-      eventos.push([ev.m, ev.lado, autor ? autor.p.id : null, assist ? assist.p.id : null]);
+      const e = [ev.m, ev.lado, autor ? autor.p.id : null, assist ? assist.p.id : null];
+      if (ev.acr) e.push(ev.acr); // gol nos acréscimos: 5º campo (45+2' = [45, lado, autor, assist, 2])
+      eventos.push(e);
     } else if (ev.tipo === "cartao") {
       // Só quem ainda está em campo depois deste minuto (quem acabou de ser substituído não leva cartão)
       const cands = campo.filter((x) => x.am === 0 && (x.sai === 90 || x.sai > ev.m));
@@ -217,7 +237,7 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
     } else if (ev.tipo === "vermelho") {
       const ficam = campo.filter((x) => x.sai === 90 || x.sai > ev.m); // quem acabou de ser substituído não é expulso
       const comAmarelo = ficam.filter((x) => x.am === 1);
-      const segundo = comAmarelo.length > 0 && rng() < 0.55;
+      const segundo = comAmarelo.length > 0 && rng() < 0.8;
       const cands = segundo ? comAmarelo : ficam;
       const i = sortearIndice(rng, cands.map((x) => (x.p.pos === "GOL" ? 0.15 : PESO_CARTAO[x.p.pos] ?? 1)));
       if (i < 0) continue;
@@ -247,7 +267,7 @@ export function jogarPartida(rng, casa, fora, neutro = false) {
     for (const x of L.campo) jogadores.push([x.p.id, lado, x.g, x.a, nota(x, saldo, sofridos)]);
   });
   subs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return { gc, gf, eventos, jogadores, subs, cartoes };
+  return { gc, gf, eventos, jogadores, subs, cartoes, acrescimos };
 }
 
 // Goleiro expulso: entra o goleiro do banco (ou o goleiro reserva do elenco, time.goleiroReserva) se ainda houver troca,

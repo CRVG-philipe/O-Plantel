@@ -38,3 +38,8 @@ export function statLine(p) {
   if (!s) return "Estatísticas indisponíveis";
   return `${s[0]} J · ${s[1]} G · ${s[2]} A${s[0] && s[3] ? " · nota " + dec(s[3]) : ""}`;
 }
+
+// Minuto de um gol do simulador: [minuto, lado, autor, assistência, acr?] → "37'" ou, nos acréscimos, "90+3'"
+export const minutoDoGol = (e) => (e[4] ? `${e[0]}+${e[4]}'` : `${e[0]}'`);
+// Instante de um gol no relógio do jogo ao vivo (45+2' = 45,2; o mesmo do lance a lance)
+export const instanteDoGol = (e) => e[0] + (e[4] || 0) / 10;

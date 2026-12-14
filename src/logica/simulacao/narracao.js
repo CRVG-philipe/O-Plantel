@@ -10,7 +10,7 @@
 import { D } from "../dados.js";
 import { short } from "../formato.js";
 import { poisson, sortearIndice } from "./aleatorio.js";
-import { PESO_ASSIST, PESO_CARTAO, PESO_GOL, comprimir } from "./motor.js";
+import { ACRESCIMOS, AMARELOS_POR_TIME, PESO_ASSIST, PESO_CARTAO, PESO_GOL, comprimir, minutoDoCartao } from "./motor.js";
 
 // Frases ({a} = jogador, {g} = goleiro adversário, {t} = time, {e}/{s} = quem entra/sai). Pelo menos 6 por tipo.
 export const FRASES = {
@@ -212,7 +212,9 @@ const ORDEM = { marco: 0, chance: 1, escanteio: 1, falta: 1, impedimento: 1, car
 export function narrarJogo(rng, jogo, times, jogador, nomeTime) {
   const [c, f, gc, gf, eventos, subs = [], cartoesSalvos] = jogo;
   const nomeP = (id) => { const p = id && jogador(id); return p ? short(p.n) : "—"; };
-  const acrescimos = [1 + Math.floor(rng() * 4), 2 + Math.floor(rng() * 5)];
+  // Acréscimos: sorteados aqui (o motor não guarda os dele), mas nunca menos que o maior acréscimo de um gol do tempo
+  const acrescimos = ACRESCIMOS.map(([a, b], tempo) => Math.max(a + Math.floor(rng() * (b - a + 1)),
+    ...eventos.filter((e) => e[4] && e[0] === (tempo ? 90 : 45)).map((e) => e[4])));
   const instante = (min, acr = 0) => min + acr / 10;
   // Expulsos (cartão do tipo 2 ou 3) e o minuto: depois disso, não aparecem mais nos lances
   const expulsos = new Map((cartoesSalvos || []).filter((x) => x[3] >= 2).map((x) => [x[2], x[0]]));
@@ -230,18 +232,18 @@ export function narrarJogo(rng, jogo, times, jogador, nomeTime) {
   const lances = [];
 
   // Gols (do motor)
-  for (const [min, lado, autor, assist] of eventos) {
+  for (const [min, lado, autor, assist, acr = 0] of eventos) {
     const p = autor && jogador(autor);
     let tipo = sortear(rng, GOL_POR_POS[p?.pos] || [["rebote", 1]]);
     if (!assist && rng() < 0.35) tipo = "penalti";
     const txt = frase(rng, tipo, { a: nomeP(autor), g: nomeGoleiro(1 - lado, min) });
-    lances.push({ min, acr: 0, tipo: "gol", lado, autor, assist: tipo === "penalti" ? null : assist, golTipo: tipo, txt, esc: /escanteio/i.test(txt) });
+    lances.push({ min, acr, tipo: "gol", lado, autor, assist: tipo === "penalti" ? null : assist, golTipo: tipo, txt, esc: /escanteio/i.test(txt) });
   }
   // Substituições (do motor)
   for (const [min, lado, sai, entra] of subs) lances.push({ min, acr: 0, tipo: "sub", lado, sai, entra, txt: frase(rng, "sub", { t: nomeTime(lado ? f : c), e: nomeP(entra), s: nomeP(sai) }) });
   // Cartões (do motor; saves antigos não têm: são sorteados aqui, entre quem estava em campo)
-  const cartoes = cartoesSalvos || [0, 1].flatMap((lado) => Array.from({ length: poisson(rng, 1.9) }, () => {
-    const min = 1 + Math.floor(rng() * 90), p = quem(lado, min, PESO_CARTAO);
+  const cartoes = cartoesSalvos || [0, 1].flatMap((lado) => Array.from({ length: poisson(rng, AMARELOS_POR_TIME) }, () => {
+    const min = minutoDoCartao(rng, 0.75), p = quem(lado, min, PESO_CARTAO);
     return p ? [min, lado, p.id] : null;
   }).filter(Boolean));
   for (const [min, lado, id, tipo = 1] of cartoes) {
