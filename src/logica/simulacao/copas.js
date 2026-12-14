@@ -105,7 +105,7 @@ function classificarLib(ctx) {
     let g = 0, p = 0;
     const cdb = pais === "BRA" ? ctx.finais.final_cdb_2026 : null;
     if (cdb && add(grupos, cdb.vence, seloFinal(cdb))) g++;
-    for (const k of def.garantidos_reais?.[pais] || []) {
+    for (const k of ctx.semGarantidos ? [] : def.garantidos_reais?.[pais] || []) { // na carreira (2ª temporada em diante), não há os reais de 2026
       if (g < v.grupos) { if (add(grupos, k, "real")) g++; } else if (p < v.pre && add(pre, k, "real")) p++;
     }
     for (const k of tab) { if (g >= v.grupos) break; if (add(grupos, k)) g++; }

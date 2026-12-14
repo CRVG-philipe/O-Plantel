@@ -23,6 +23,11 @@ import Resumo from "./componentes/Resumo.jsx";
 import PlanoRecebido from "./componentes/PlanoRecebido.jsx";
 import Comparar from "./componentes/Comparar.jsx";
 import Amistoso from "./componentes/Amistoso.jsx";
+import CarreiraPagina, { PainelExcluirCarreira, PainelNovaCarreira } from "./componentes/Carreira.jsx";
+import Virada from "./componentes/Virada.jsx";
+import { concluirVirada, lerCarreiras, novaCarreira, salvarCarreiras } from "./logica/carreira/carreira.js";
+import { sincronizarMundo } from "./logica/carreira/mundo.js";
+import { apagarSim } from "./logica/simulacao/temporada.js";
 import Simulador, { PainelElencoSim, PainelSimOpcoes, PainelTabelaAtual } from "./componentes/Simulador.jsx";
 import Painel, { Congelado } from "./componentes/Painel.jsx";
 import Rodape from "./componentes/Rodape.jsx";
@@ -43,7 +48,8 @@ import { PainelEscolherJogador, PainelEscolherTime } from "./componentes/paineis
 const ABAS = { elenco: Elenco, mercado: Mercado, time: Time, resumo: Resumo };
 const PAINEIS = { jogador: PainelJogador, compra: PainelCompra, filtros: PainelFiltros, criar: PainelCriar, clube: PainelClube, orcamento: PainelOrcamento, posicao: PainelPosicao, excluirPlano: PainelExcluirPlano, emprestado: PainelEmprestado, reserva: PainelReserva,
   time: PainelTime, excluirTime: PainelExcluirTime, filtrosLista: PainelFiltrosLista, ficha: PainelFicha, simOpcoes: PainelSimOpcoes, simAtual: PainelTabelaAtual, simElenco: PainelElencoSim,
-  compartilhar: PainelCompartilhar, escolherTime: PainelEscolherTime, escolherJogador: PainelEscolherJogador };
+  compartilhar: PainelCompartilhar, escolherTime: PainelEscolherTime, escolherJogador: PainelEscolherJogador,
+  novaCarreira: PainelNovaCarreira, excluirCarreira: PainelExcluirCarreira };
 
 // Clubes de uma liga em ordem alfabética
 const clubesDa = (lg) => D.CLUBS.filter((c) => c.lg === lg).sort((a, b) => a.n.localeCompare(b.n));
@@ -130,8 +136,16 @@ export default function Plantel() {
   const [cotacao, setCotacao] = useState(lerCotacaoSalva);
   usarMoeda(moeda, cotacao); // vale para todos os valores desenhados nesta tela
 
-  const clubes = useMemo(() => clubesDa(liga), [liga]);
-  const plano = aberto ? db.plans[aberto] : null;
+  // Modo carreira ("plantel:carreiras"): com um plano de carreira aberto, o mundo (D) fica na temporada da carreira
+  // (idades, overall, valores, transferências, ligas e anos); fora dela, nos dados reais. Ver logica/carreira/.
+  const [carreiras, setCarreirasEstado] = useState(lerCarreiras);
+  function setCarreiras(c) { salvarCarreiras(c); setCarreirasEstado(c); }
+  const planoAberto = aberto ? db.plans[aberto] : null;
+  const carreira = planoAberto?.carreira ? carreiras[planoAberto.carreira] || null : null;
+  sincronizarMundo(carreira); // antes de qualquer cálculo desta tela (não faz nada se o mundo já está certo)
+
+  const clubes = useMemo(() => clubesDa(liga), [liga, carreira?.temporada, carreira?.id]); // eslint-disable-line
+  const plano = planoAberto;
 
   // ---------- ações ----------
   // Grava um plano (no estado e no navegador) e marca como o último aberto. id = o do plano (padrão: o aberto)
@@ -163,7 +177,11 @@ export default function Plantel() {
     abrirPlano(idParaAbrir(db, k) || novoIdDePlano(db, k), k);
   }
   // Abre um plano pelo id (k = clube, para criar um plano novo quando o id ainda não existe)
-  function abrirPlano(id, k = db.plans[id]?.club, base = db) {
+  // car = a carreira do plano (quando ela acabou de mudar e o estado "carreiras" ainda não foi atualizado)
+  function abrirPlano(id, k = db.plans[id]?.club, base = db, car = undefined) {
+    // Plano de carreira: o mundo da carreira precisa estar aplicado antes de arrumar o time (completarTime)
+    const idCar = base.plans[id]?.carreira;
+    sincronizarMundo(idCar ? (car !== undefined ? car : carreiras[idCar] || null) : null);
     const p = base.plans[id] ? structuredClone(base.plans[id]) : novoPlano(k);
     p.custom = p.custom || [];
     if (!Object.keys(p.xi).length) escalarSozinho(p, criterio);
@@ -237,6 +255,16 @@ export default function Plantel() {
     const k = plano.club;
     const p = novoPlano(k);
     if (plano.nome) p.nome = plano.nome;
+    // Carreira: o plano continua sendo o da carreira, com o orçamento da temporada
+    if (plano.carreira) {
+      p.carreira = plano.carreira;
+      p.budget = carreiras[plano.carreira]?.caixa ?? plano.budget;
+      escalarSozinho(p, criterio);
+      gravar(p);
+      setAba("elenco");
+      mostrarAviso("Temporada da carreira recomeçada do elenco original");
+      return;
+    }
     escalarSozinho(p, criterio);
     // Time criado: volta ao caixa inicial dele (não pergunta o orçamento de novo)
     if (times[k]) p.budget = times[k].caixa;
@@ -315,6 +343,46 @@ export default function Plantel() {
   }
   const fecharPagina = () => { fecharPainel(); setPagina(null); window.scrollTo(0, 0); };
   const mudarPagina = (fn) => setPagina((p) => (p ? fn(p) : p));
+
+  // ---------- Modo carreira ----------
+  // Cria a carreira (com um clube, ou a partir de um plano seu) e abre o plano da 1ª temporada
+  function criarCarreira({ club, tecnico, planoBase = null }) {
+    const { car, plano: p } = novaCarreira({ club, tecnico, plano: planoBase });
+    setCarreiras({ ...carreiras, [car.id]: car });
+    fecharPainel();
+    abrirPlano(car.id, club, { ...db, plans: { ...db.plans, [car.id]: p } }, car);
+    setPagina({ tipo: "carreira" });
+    mostrarAviso(`Carreira começou: ${car.tecnico} no ${D.CL[club].n}`);
+  }
+  const abrirCarreira = (id) => { if (db.plans[id]) { abrirPlano(id); setPagina({ tipo: "carreira" }); } };
+  const abrirPaginaCarreira = () => { fecharPainel(); setPagina({ tipo: "carreira" }); window.scrollTo(0, 0); };
+  const abrirVirada = () => { fecharPainel(); setPagina({ tipo: "virada" }); window.scrollTo(0, 0); };
+  // Fim da temporada: aplica as escolhas, guarda a carreira, troca o plano pelo da temporada seguinte e apaga a temporada simulada
+  function fecharTemporada(previa, escolhas) {
+    const { car, plano: p } = concluirVirada(carreira, previa, escolhas, plano);
+    apagarSim(car.id);
+    setCarreiras({ ...carreiras, [car.id]: car });
+    const novo = { ...db, plans: { ...db.plans, [car.id]: p }, last: car.id };
+    abrirPlano(car.id, car.club, novo, car);
+    setPagina({ tipo: "carreira", nova: true });
+    mostrarAviso(`Temporada ${D.LG[car.liga]?.plan} começou`);
+  }
+  function excluirCarreira(id) {
+    const c = { ...carreiras };
+    const nome = c[id] ? D.CL[c[id].club]?.n : "";
+    delete c[id];
+    setCarreiras(c);
+    apagarSim(id);
+    const plans = { ...db.plans };
+    delete plans[id];
+    const novo = { ...db, plans };
+    if (novo.last === id) delete novo.last;
+    setDb(novo);
+    salvarPlanos(novo);
+    fecharPainel();
+    if (aberto === id) { setAberto(null); setPagina(null); setSimulador(false); setTela("inicio"); }
+    mostrarAviso(`Carreira${nome ? " no " + nome : ""} excluída`);
+  }
 
   // ---------- Plano recebido por link ----------
   // Salva uma cópia como plano novo do clube (o time criado do zero vem junto, se for o caso) e abre
@@ -439,6 +507,7 @@ export default function Plantel() {
     mudar, irPara, passo, planejarClube, escolherPais, escolherDivisao, voltar, aviso: mostrarAviso,
     salvarRecebido, descartarRecebido, compartilhar: () => abrirPainel("compartilhar"),
     pagina, abrirComparar, abrirAmistoso, fecharPagina, mudarPagina,
+    carreiras, carreira, criarCarreira, abrirCarreira, abrirPaginaCarreira, abrirVirada, fecharTemporada, excluirCarreira,
   };
   const Aba = ABAS[aba];
   const ConteudoPainel = PAINEIS[painel.tipo];
@@ -451,6 +520,10 @@ export default function Plantel() {
         <Comparar app={app} pagina={pagina} />
       ) : pagina?.tipo === "amistoso" ? (
         <Amistoso app={app} pagina={pagina} />
+      ) : pagina?.tipo === "carreira" && carreira ? (
+        <CarreiraPagina app={app} pagina={pagina} />
+      ) : pagina?.tipo === "virada" && carreira ? (
+        <Virada app={app} />
       ) : plano && simulador ? (
         <Simulador app={app} /> /* página própria, com topo, rodapé e barra de ações */
       ) : plano ? (

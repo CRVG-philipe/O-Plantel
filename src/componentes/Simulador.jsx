@@ -208,7 +208,7 @@ export default function Simulador({ app }) {
               </div>
             )}
             {vista === "resumo" && (dataAt === 0 ? <Antes estado={estado} k={k} refazer={refazer} app={app} />
-              : fim ? <Fim estado={estado} tabela={tabela} k={k} plano={plano} />
+              : fim ? <Fim estado={estado} tabela={tabela} k={k} plano={plano} app={app} />
                 : <Andamento estado={estado} tabela={tabela} k={k} total={total} plano={plano} jogarAoVivo={jogarAoVivo} verJogos={() => ir("jogos")} />)}
             {vista === "tabela" && <><Comps /><Tabela key={compTab} estado={estado} k={k} comp={compTab} onClube={(x) => app.abrirPainel("simElenco", { estado, x })} /></>}
             {vista === "jogos" && <><Comps /><Jogos key={compTab} estado={estado} total={total} k={k} plano={plano} jogarAoVivo={jogarAoVivo} comp={compTab} /></>}
@@ -236,7 +236,9 @@ export default function Simulador({ app }) {
             ) : (
               <>
                 <button className="btn" onClick={() => ir("tabela")}>Ver tabela</button>
-                <button className="btn pri" id="sim-de-novo" onClick={reSimular}>Simular de novo</button>
+                {plano.carreira ? (
+                  <button className="btn pri" id="sim-encerrar" onClick={app.abrirVirada}>Encerrar temporada</button>
+                ) : <button className="btn pri" id="sim-de-novo" onClick={reSimular}>Simular de novo</button>}
               </>
             )}
           </div>
@@ -746,7 +748,7 @@ function TabelaCurta({ tabela, k, zonas }) {
 }
 
 // ---------- Resumo: fim da temporada ----------
-function Fim({ estado, tabela, k, plano }) {
+function Fim({ estado, tabela, k, plano, app }) {
   const zonas = zonasDaLiga(estado.liga, tabela.length);
   // Títulos pela regra do formato (pontos, playoffs, final, dois campeões); extras = Apertura/Clausura da Argentina
   const tits = titulosDe(estado);
@@ -765,6 +767,13 @@ function Fim({ estado, tabela, k, plano }) {
   const esperado = prev ? Math.round(prev.pos) : null, dif = esperado ? esperado - (i + 1) : 0;
   return (
     <div id="sim-fim-temporada">
+      {plano.carreira && (
+        <button className="sim-car-virada" id="sim-virada" onClick={app.abrirVirada}>
+          <span className="sim-car-ic" aria-hidden="true">🏁</span>
+          <span><b>Fim da temporada {D.LG[estado.liga]?.plan}</b><small>Balanço, renovações, evolução do elenco, base e a próxima temporada da carreira</small></span>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
+      )}
       <div className="sim-campeao" id="sim-campeao">
         <span className="sim-taca" aria-hidden="true">🏆</span>
         <Escudo k={campeao.k} z={64} />

@@ -1164,3 +1164,177 @@ button.sim-jogo-linha:not(:disabled):hover{background:var(--sf2)}
 .av-ev.av-vermelho{background:color-mix(in srgb,#e03131 9%,transparent)}
 .ami-expulsos{margin-top:2px;padding-top:6px;border-top:1px solid rgba(255,255,255,.18)}
 .sim-gols .sim-expulsos{margin-top:4px}
+
+/* ---------- Modo carreira (13/12/2026): faixa no topo, página da carreira e fim de temporada ---------- */
+/* Faixa no topo do plano */
+.car-faixa{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;padding:8px 12px;margin:0 0 10px;text-align:left;color:var(--ink);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--clubVis) 16%,var(--sf)),var(--sf));box-shadow:0 0 0 1px color-mix(in srgb,var(--clubVis) 35%,var(--line))}
+.car-faixa-ic{font-size:18px;flex:none}
+.car-faixa-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.car-faixa-txt b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-faixa-txt small{font-size:11.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-faixa-conf{width:56px;height:6px;border-radius:6px;background:var(--sf2);overflow:hidden;flex:none}
+.car-faixa-conf i{display:block;height:100%;background:var(--clubVis)}
+.car-faixa-pct{font-size:12px;font-weight:700;flex:none}
+.ini-carreira{background:linear-gradient(135deg,rgba(242,197,0,.28),rgba(255,255,255,.12))}
+/* Página da carreira */
+.car-painel-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--clubVis) 14%,transparent);color:var(--clubVis)}
+.car-hero{display:flex;align-items:center;gap:16px;padding:18px;border-radius:20px;color:#fff;margin-bottom:12px;position:relative;overflow:hidden;
+  background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(135deg,var(--cc),color-mix(in srgb,var(--cc) 55%,#000))}
+.car-hero-escudo{width:92px;height:92px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.car-hero-txt{display:flex;flex-direction:column;min-width:0}
+.car-hero-txt small{font-size:12px;text-transform:uppercase;letter-spacing:.08em;opacity:.8;font-weight:700}
+.car-hero-txt b{font-size:clamp(22px,5vw,28px);line-height:1.15}
+.car-hero-txt span{font-size:13.5px;opacity:.88}
+.car-boasvindas{padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:4px;box-shadow:0 0 0 1.5px var(--clubVis)}
+.car-boasvindas span{font-size:13px;color:var(--mute)}
+.car-numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:6px}
+.car-num{padding:12px;display:flex;flex-direction:column;gap:2px}
+.car-num b{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-num span{font-size:12px;color:var(--mute)}
+.car-diretoria{padding:14px;display:flex;flex-direction:column;gap:12px}
+.car-obj{display:flex;gap:12px;align-items:flex-start}
+.car-obj-ic{font-size:24px;line-height:1}
+.car-obj>span:last-child{display:flex;flex-direction:column}
+.car-obj small{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.car-obj b{font-size:16px}
+.car-obj em{font-style:normal;font-size:12.5px;color:var(--mute)}
+.car-conf{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;font-size:13px}
+.car-conf-barra{height:10px;border-radius:10px;background:var(--sf2);overflow:hidden}
+.car-conf-barra i{display:block;height:100%;border-radius:10px;transition:width .4s}
+.car-conf b{font-size:15px}
+.car-nota{font-size:12px;margin:0;line-height:1.45}
+.car-passo{padding:14px;display:flex;flex-direction:column;gap:6px}
+.car-passo>span{font-size:13px;color:var(--mute);line-height:1.45;margin-bottom:6px}
+.car-passo>.btn{width:100%}
+.car-noticias{padding:6px 14px}
+.car-noticias p{margin:0;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.45}
+.car-noticias p:last-child{border-bottom:0}
+.car-trofeus{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.car-trofeu{position:relative;padding:14px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;
+  background:linear-gradient(180deg,color-mix(in srgb,#f2c500 14%,var(--sf)),var(--sf))}
+.car-taca{font-size:30px;filter:drop-shadow(0 3px 6px rgba(160,120,0,.35))}
+.car-trofeu b{font-size:13.5px;line-height:1.25}
+.car-trofeu-n{position:absolute;top:8px;right:10px;font-weight:800;color:#b8860b}
+.car-trofeu small{font-size:11.5px;color:var(--mute)}
+.car-vazio{padding:18px;text-align:center}
+.car-hist{padding:4px 12px}
+.car-hist-l{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.car-hist-l:last-child{border-bottom:0}
+.car-hist-ano{font-size:12.5px;font-weight:700;color:var(--mute);width:58px;flex:none}
+.car-hist-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.car-hist-txt b{font-size:14px}
+.car-hist-txt small{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.car-hist-obj{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:800;flex:none;font-size:13px}
+.car-hist-obj.ok{background:color-mix(in srgb,var(--pos) 16%,transparent);color:var(--pos)}
+.car-hist-obj.nao{background:color-mix(in srgb,var(--neg) 14%,transparent);color:var(--neg)}
+.car-idolos{padding:4px 12px}
+.car-idolo{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.car-idolo:last-child{border-bottom:0}
+.car-idolo-pos{width:18px;text-align:center;font-weight:800;color:var(--mute);font-size:13px}
+.car-idolo-nome{flex:1;min-width:0;display:flex;flex-direction:column;font-weight:600;font-size:14px}
+.car-idolo-nome small{display:flex;align-items:center;gap:6px;font-weight:500;font-size:12px;color:var(--mute)}
+.car-idolo-st{font-size:13px;color:var(--mute)}
+.car-idolo-st b{color:var(--ink)}
+.car-excluir{width:100%}
+.car-escolhido{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:10px}
+.car-escolhido>span{flex:1;min-width:0;display:flex;flex-direction:column}
+.car-escolhido small{font-size:12px;color:var(--mute)}
+.car-previa{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.car-previa>div{background:var(--sf2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.car-previa small{font-size:11.5px;color:var(--mute)}
+.car-previa b{font-size:14px}
+.car-como{margin:0 0 14px;padding-left:18px;font-size:13px;color:var(--mute);line-height:1.5}
+.car-como li{margin-bottom:4px}
+/* CTA no fim da temporada do simulador */
+.sim-car-virada{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:16px;padding:14px 16px;margin-bottom:16px;text-align:left;color:var(--clubVisInk);
+  background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(0,0,0,.16)),var(--clubVis);box-shadow:0 10px 26px -14px var(--clubVis)}
+.sim-car-virada>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+.sim-car-virada b{font-size:16px}
+.sim-car-virada small{font-size:12.5px;opacity:.88}
+.sim-car-ic{font-size:26px}
+/* Fim de temporada */
+.vir-passos{list-style:none;margin:0 0 14px;padding:0;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.vir-passos li button{display:inline-flex;align-items:center;gap:6px;border:0;background:var(--sf2);color:var(--mute);border-radius:999px;padding:6px 12px 6px 6px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.vir-passos li button span.num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--sf);font-size:11.5px}
+.vir-passos li.on button{background:var(--clubVis);color:var(--clubVisInk)}
+.vir-passos li.on button span.num{background:rgba(255,255,255,.25);color:inherit}
+.vir-passos li.feito button span.num{background:var(--pos);color:#fff}
+.vir-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:20px 14px;position:relative;overflow:hidden}
+.vir-hero.campeao{background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#f2c500 26%,var(--sf)),var(--sf))}
+.vir-taca{font-size:40px;animation:vir-brilho 2.4s ease-in-out infinite}
+.vir-pos{font-size:22px}
+.vir-pos .num{font-size:40px;font-weight:800;margin-right:4px}
+.vir-hero>span{font-size:13px;color:var(--mute)}
+.vir-titulos{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.vir-titulos i{font-style:normal;font-weight:700;font-size:13px;background:color-mix(in srgb,#f2c500 22%,transparent);border-radius:999px;padding:4px 10px;color:var(--ink)}
+.vir-selo{font-weight:700;font-size:13px!important;border-radius:999px;padding:4px 10px}
+.vir-selo.sobe{background:color-mix(in srgb,var(--pos) 15%,transparent);color:var(--pos)!important}
+.vir-selo.desce{background:color-mix(in srgb,var(--neg) 13%,transparent);color:var(--neg)!important}
+.vir-veredito{padding:14px;display:grid;grid-template-columns:1fr auto;gap:10px 16px}
+.vir-veredito>span{display:flex;flex-direction:column}
+.vir-veredito small{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.vir-veredito b{font-size:15px}
+.vir-veredito em{font-style:normal;font-size:13px;font-weight:700}
+.vir-veredito.ok .vir-obj em{color:var(--pos)}
+.vir-veredito.nao .vir-obj em,.vir-veredito.demitido .vir-obj em{color:var(--neg)}
+.vir-veredito.demitido{box-shadow:0 0 0 2px var(--neg)}
+.vir-conf{text-align:right}
+.vir-veredito p{grid-column:1/-1;margin:0;font-size:13.5px;line-height:1.45}
+.vir-destaques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vir-dest{padding:12px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0}
+.vir-dest small{font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.vir-dest b{font-size:13.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vir-dest .num{font-size:13px;color:var(--mute)}
+.vir-nota{font-size:12.5px;margin:0 0 10px;line-height:1.45}
+.vir-lista{padding:4px 12px}
+.vir-ctr{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.vir-ctr:last-child{border-bottom:0}
+.vir-ctr .vir-seg{grid-column:1/-1;width:100%;display:flex;margin:0}
+.vir-ctr .vir-seg button{flex:1;min-width:0;font-size:12.5px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vir-ctr .vir-seg button[aria-pressed=true]:first-child{background:color-mix(in srgb,var(--pos) 18%,var(--sf));color:var(--pos)}
+.vir-nome{min-width:0;display:flex;flex-direction:column;font-weight:600;font-size:14px}
+.vir-nome small{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:500;font-size:12px;color:var(--mute)}
+.vir-total{font-size:13.5px;margin:8px 2px 0}
+.vir-evos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vir-evo{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.vir-evo:last-child{border-bottom:0}
+.vir-evo .vir-nome{flex:1}
+.vir-evo-n{font-size:13px;color:var(--mute);white-space:nowrap}
+.vir-evo-n b{font-size:15px}
+.vir-adeus{font-size:18px}
+.vir-base{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vir-joia{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:14px 8px;border:0;color:var(--ink);min-width:0;transition:box-shadow .15s,transform .15s}
+.vir-joia.on{box-shadow:0 0 0 2px var(--pos)}
+.vir-joia:active{transform:scale(.98)}
+.vir-joia-ini{width:48px;height:48px;font-size:17px;background:var(--sf2)}
+.vir-joia b{font-size:13.5px;line-height:1.25}
+.vir-joia small{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:center;font-size:11.5px;color:var(--mute)}
+.vir-joia-n{display:flex;align-items:center;gap:6px}
+.vir-estrelas{color:#e0a100;font-size:14px;letter-spacing:1px}
+.vir-joia-acao{margin-top:4px;font-size:12px;font-weight:700;color:var(--mute)}
+.vir-joia.on .vir-joia-acao{color:var(--pos)}
+.vir-ofertas{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.vir-oferta{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 10px;border:0;color:var(--ink)}
+.vir-oferta.on{box-shadow:0 0 0 2.5px var(--clubVis)}
+.vir-oferta small{font-size:12px;color:var(--mute)}
+.vir-prox{display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:10px}
+.vir-prox>span{display:flex;flex-direction:column}
+.vir-prox small{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.vir-prox b{font-size:20px}
+.vir-mov{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.vir-mov .card{padding:10px 12px}
+.vir-mov h3{font-size:12.5px;margin:0 0 6px;color:var(--mute)}
+.vir-mov p{margin:0;padding:3px 0;display:flex;align-items:center;gap:6px;font-size:13px}
+.vir-mov p span{margin-left:auto;font-size:11.5px;font-weight:700}
+@keyframes vir-brilho{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.08) rotate(-4deg)}}
+@media (max-width:560px){
+  .vir-evos,.vir-mov{grid-template-columns:1fr}
+  .vir-base,.vir-destaques{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .car-numeros{gap:6px}
+  .car-num b{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){.vir-taca{animation:none}.vir-joia,.car-conf-barra i{transition:none}}
+.vir .kv .num{white-space:nowrap}
+@media (max-width:560px){.vir-passos li:not(.on) .vir-passo-n{display:none}.vir-passos li:not(.on) button{padding:6px}}
+.vir-passos li{flex:none}

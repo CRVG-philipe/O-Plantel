@@ -103,7 +103,7 @@ function TelaInicio({ app, cor }) {
   const comValor = D.ALL.filter((p) => p.v > 0 && !p.vEst).length; // só valores reais (sem os estimados)
   // Planos salvos de clubes reais (os times criados ficam em "Meus times"): o último aberto primeiro, depois em ordem
   // alfabética e, no mesmo clube, Plano 1, Plano 2... ([id, plano]; ver logica/planos.js)
-  const planos = Object.entries(db.plans).filter(([, p]) => p && D.CL[p.club] && !D.CL[p.club].criado)
+  const planos = Object.entries(db.plans).filter(([, p]) => p && D.CL[p.club] && !D.CL[p.club].criado && !p.carreira)
     .sort(([ia, a], [ib, b]) => (ib === db.last) - (ia === db.last) || D.CL[a.club].n.localeCompare(D.CL[b.club].n) || numeroDoId(ia) - numeroDoId(ib));
   const nDoClube = (k) => planos.filter(([, p]) => p.club === k).length;
   return (
@@ -141,6 +141,12 @@ function TelaInicio({ app, cor }) {
           </span>
           <b>Amistoso</b><span>Qualquer time do mundo, ao vivo</span>
         </button>
+        <button className="esc-card ini-opcao ini-carreira" id="ini-carreira" onClick={() => app.abrirPainel("novaCarreira", {})}>
+          <span className="ini-ic" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0z" /><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" /></svg>
+          </span>
+          <b>Modo carreira</b><span>Temporada após temporada</span>
+        </button>
       </div>
       <div className="ini-numeros">
         <div className="esc-card"><b>{D.CLUBS.length}</b><span>clubes em {D.LEAGUES.length} ligas</span></div>
@@ -175,7 +181,41 @@ function TelaInicio({ app, cor }) {
           </div>
         </>
       )}
+      <MinhasCarreiras app={app} />
       <MeusTimes app={app} />
+    </>
+  );
+}
+
+// "Minhas carreiras": clube atual, técnico, temporada e ano, títulos; tocar continua a carreira
+function MinhasCarreiras({ app }) {
+  const lista = Object.values(app.carreiras || {}).filter((c) => D.CL[c.club] && app.db.plans[c.id]).sort((a, b) => b.criadaEm - a.criadaEm);
+  if (!lista.length) return null;
+  return (
+    <>
+      <p className="ini-rotulo">Minhas carreiras</p>
+      <div className="ini-planos" id="minhas-carreiras">
+        {lista.map((car) => {
+          const c = D.CL[car.club], a = 2026 + car.temporada;
+          return (
+            <div key={car.id} className="ini-plano-linha">
+              <button className="esc-card ini-plano" id={"carreira-" + car.id} onClick={() => app.abrirCarreira(car.id)}>
+                <span className="ini-badge"><Escudo k={car.club} z={28} /></span>
+                <span className="ini-plano-txt">
+                  <b>{c.n} <span className="ini-plano-nome">· {car.tecnico}</span></b>
+                  <span>Temporada {car.temporada} ({a}) · {car.trofeus.length ? `🏆 ${car.trofeus.length}` : "sem títulos"} · confiança {car.confianca}%</span>
+                </span>
+                <span aria-hidden="true">›</span>
+              </button>
+              <button className="esc-round ini-excluir" aria-label={`Excluir a carreira no ${c.n}`} title="Excluir carreira" onClick={() => app.abrirPainel("excluirCarreira", { id: car.id })}>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                </svg>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 }

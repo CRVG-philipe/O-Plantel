@@ -108,6 +108,14 @@ function ResumoEAbas({ app }) {
           <svg className="sim-cta-seta" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
         </button>
       </div>
+      {app.carreira && (
+        <button className="car-faixa" id="carreira-faixa" onClick={app.abrirPaginaCarreira}>
+          <span className="car-faixa-ic" aria-hidden="true">🏆</span>
+          <span className="car-faixa-txt"><b>Carreira · Temporada {app.carreira.temporada} · {D.LG[app.carreira.liga]?.plan}</b><small>{app.carreira.objetivo?.texto}</small></span>
+          <span className="car-faixa-conf" title="Confiança da diretoria"><i style={{ width: app.carreira.confianca + "%" }}></i></span>
+          <span className="num car-faixa-pct">{app.carreira.confianca}%</span>
+        </button>
+      )}
       <div className="tabs" role="tablist" id="tabs" style={{ "--i": indice }}>
         <span className="ind" aria-hidden="true"></span>
         {ABAS.map(([k, nome]) => (

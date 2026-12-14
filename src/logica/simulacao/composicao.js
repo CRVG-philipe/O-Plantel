@@ -20,7 +20,8 @@ import { formatoDa } from "./formatos.js";
 
 // ---------- Temporada e nomes ----------
 // Liga de ano fechado ("2026") simula "2027"; liga de duas metades ("26/27") simula "2027/28"
-export const temporadaSim = (lg) => (D.LG[lg]?.cal ? "2027" : "2027/28");
+// D.ANO = anos a mais na carreira (0 fora dela): "2028", "2028/29"...
+export const temporadaSim = (lg) => { const a = 2027 + (D.ANO || 0); return D.LG[lg]?.cal ? String(a) : `${a}/${String((a + 1) % 100).padStart(2, "0")}`; };
 export const temporadaAtual = (lg) => { const s = D.LG[lg]?.season || ""; return /^\d{2}\/\d{2}$/.test(s) ? "20" + s.slice(0, 2) + "/" + s.slice(3) : s; };
 // O "rotulo" de formatos-ligas.json tem prioridade (ex.: "Liga MX 2027/28", "MLS 2027 (Sprint Season)")
 export const rotuloLiga = (lg) => (D.FORMATOS?.[lg]?.rotulo) || `${D.LG[lg]?.n || lg} ${temporadaSim(lg)}`;

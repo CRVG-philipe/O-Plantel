@@ -5,8 +5,9 @@
 export const numeroDoId = (id) => { const m = /~(\d+)$/.exec(String(id)); return m ? +m[1] : 1; };
 
 // Planos de um clube: [[id, plano], ...], na ordem (Plano 1, Plano 2...)
+// (os planos de carreira, com o campo "carreira", ficam de fora: eles aparecem em "Minhas carreiras")
 export const planosDoClube = (db, k) =>
-  Object.entries(db.plans || {}).filter(([, p]) => p && p.club === k).sort((a, b) => numeroDoId(a[0]) - numeroDoId(b[0]));
+  Object.entries(db.plans || {}).filter(([, p]) => p && p.club === k && !p.carreira).sort((a, b) => numeroDoId(a[0]) - numeroDoId(b[0]));
 
 // Próximo id livre para um plano novo do clube (o próprio clube, se ainda não tem plano)
 export function novoIdDePlano(db, k) {

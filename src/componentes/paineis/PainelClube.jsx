@@ -25,6 +25,8 @@ export default function PainelClube({ app }) {
     <>
       <Cabecalho icone={<Escudo k={k} z={48} />} titulo={n + " " + D.LG[c.lg].plan} sub={c.criado ? "Time criado por você · " + D.LG[c.lg].n : "Técnico: " + c.coach} onFechar={app.fecharPainel} />
 
+      {/* Planos do clube, nome, novo e duplicar: não valem para o plano de uma carreira */}
+      {!app.plano.carreira && (<>
       <span className="field-tit">Planos do {n}</span>
       <div className="planos-clube" id="planos-clube">
         {planos.map(([x, p]) => (
@@ -54,6 +56,16 @@ export default function PainelClube({ app }) {
         <span>Duplicar este plano<small>Cópia do {nomeDoPlano(id, app.plano)}, para testar outra ideia sem mexer nele.</small></span>
       </button>
 
+      </>)}
+      {app.plano.carreira ? (
+        <button className="opt" id="menu-pagina-carreira" onClick={app.abrirPaginaCarreira}>
+          <span>Página da carreira<small>Objetivo, confiança, histórico, troféus, ídolos e o fim da temporada.</small></span>
+        </button>
+      ) : (
+        <button className="opt" id="menu-carreira" onClick={() => app.abrirPainel("novaCarreira", { planoId: app.planoId })}>
+          <span>Começar uma carreira com este plano<small>Várias temporadas seguidas, a partir do elenco que você montou.</small></span>
+        </button>
+      )}
       <button className="opt" id="menu-comparar" onClick={() => app.abrirComparar()}>
         <span>Comparar<small>Este plano contra o elenco atual, outros planos ou qualquer clube do mundo.</small></span>
       </button>

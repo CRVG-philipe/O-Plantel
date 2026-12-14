@@ -41,6 +41,7 @@ import { elencoDepois, janelaDaTemporada, proibidosDoPlano } from "./mercadoIA.j
 import { narrarJogo, narrarPenaltis } from "./narracao.js";
 import { disputarPenaltis, ladoDosPenaltis } from "./penaltis.js";
 import { short } from "../formato.js";
+import { carreiraDoContexto } from "../carreira/mundo.js";
 
 export const VERSAO = 5;
 export const N_PREVISAO = 300;
@@ -75,6 +76,9 @@ export const assinaturaDoPlano = (plano) =>
 // Monta a composição: resolve as pendências da liga do clube (e da liga nova, se ele subir ou cair).
 // Time criado do zero entra no lugar de um clube da liga escolhida (substitui, ou o mais fraco).
 export function prepararTemporada(plano, semente, escolhas = {}, substitui = null, escolhasFinais = {}) {
+  // Modo carreira, da 2ª temporada em diante: a liga e as copas vêm da temporada simulada anterior
+  const car = carreiraDoContexto();
+  if (car && plano.carreira === car.id && car.temporada > 1) return prepararTemporadaCarreira(plano, car);
   const k = plano.club, c = D.CL[k], criado = !!c?.criado, L0 = c.lg;
   const ctx = contextoProjecao(semente, escolhas); // as mesmas tabelas projetadas para a composição e para as copas
   let resolvidas = resolverPendencias([L0], semente, escolhas, ctx);
@@ -100,6 +104,26 @@ export function prepararTemporada(plano, semente, escolhas = {}, substitui = nul
   const atual = proj ? { lg: L0, linhas: proj.map((l) => [l.k, l.pts, l.j]) } : null;
   const cop = prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais);
   return { liga: lg, composicao, pendenciasResolvidas: resolvidas, avisos, atual, ...cop };
+}
+
+// Temporada da carreira (2ª em diante): composição da liga pelo acesso e rebaixamento simulados (carreira.ligas), quem
+// chegou e quem saiu (carreira.entraram/sairam) e as copas pelas tabelas finais da temporada anterior (carreira.tabelas),
+// com os campeões dela nas vagas extras (carreira.finais). Nada dos dados reais de 2026 (pendências, finais, garantidos).
+function prepararTemporadaCarreira(plano, car) {
+  const k = plano.club, lg = car.liga;
+  const daLiga = (x) => (car.ligas?.[x] || D.CLUBS.filter((c) => c.lg === x).map((c) => c.k)).filter((y) => D.CL[y]);
+  const clubes = daLiga(lg);
+  if (!clubes.includes(k)) clubes.push(k);
+  const marca = (l) => (l || []).map((x) => ({ ...x, confirmado: true, projecao: false, escolhido: false }));
+  const composicao = { lg, clubes, entram: marca(car.entraram?.[lg]), saem: marca(car.sairam?.[lg]) };
+  const ids = copasDaLiga(lg);
+  const rebaixados = new Set(car.rebaixados || []);
+  const tabela = (x) => (car.tabelas?.[x] ? car.tabelas[x].filter((y) => D.CL[y]) : daLiga(x).sort((a, b) => forcaRapida(b) - forcaRapida(a)));
+  const part = ids.length ? classificarCopas(ids, { tabela, clubes2027: (x) => (x === lg ? clubes : daLiga(x)), rebaixado: (y) => rebaixados.has(y), finais: car.finais || {}, semGarantidos: true }) : {};
+  // Vagas pela temporada anterior da carreira: todas "reais"
+  for (const p of Object.values(part)) if (p.selo) for (const x of Object.keys(p.selo)) p.selo[x] = "real";
+  const copas = Object.fromEntries(Object.entries(part).map(([id, p]) => [id, { part: p, agenda: [], chaves: {}, grupos: {}, resultados: [] }]));
+  return { liga: lg, composicao, pendenciasResolvidas: {}, avisos: [], atual: null, copas, finais: {} };
 }
 
 // Copas da liga do clube (copas.json, "por_liga"): finais pendentes de 2026, composição das ligas envolvidas

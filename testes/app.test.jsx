@@ -1740,3 +1740,54 @@ test("comparar e amistoso: antes e depois, jogadores lado a lado, botão no pain
   clique(document.querySelector("#amistoso-trocar"));
   expect(document.querySelectorAll("#ami-historico .sim-jogo").length).toBe(2);
 });
+
+test("modo carreira: criar, jogar a temporada, fim de temporada (balanço, contratos, base) e começar a seguinte", async () => {
+  render(<App />);
+  clique(await screen.findByRole("button", { name: /^Modo carreira/ }));
+  fireEvent.change(document.querySelector("#car-tecnico"), { target: { value: "Philipe" } });
+  clique(document.querySelector("#car-escolher-clube"));
+  clique(document.querySelector("#esc-aba-clubes"));
+  fireEvent.change(document.querySelector("#esc-busca-time"), { target: { value: "flamengo" } });
+  const fla = DATA.clubs.find((c) => c.lg === "BRA" && c.n === "Flamengo").k;
+  clique(document.querySelector("#esc-time-" + fla));
+  await waitFor(() => expect(document.querySelector("#car-clube-escolhido")).toBeTruthy());
+  expect(document.querySelector("#car-clube-escolhido").textContent).toMatch(/Flamengo/);
+  clique(document.querySelector("#comecar-carreira"));
+  // Página da carreira
+  expect(document.querySelector("#carreira")).toBeTruthy();
+  expect(document.querySelector("#car-hero").textContent).toMatch(/Técnico Philipe.*Flamengo.*Temporada 1 · 2027/);
+  const id = Object.keys(JSON.parse(localStorage.getItem("plantel:carreiras")))[0];
+  expect(salvo().plans[id].carreira).toBe(id);
+  // A carreira não aparece como plano comum
+  expect(JSON.parse(localStorage.getItem("plantel:carreiras"))[id].confianca).toBe(60);
+  // Jogar a temporada inteira
+  clique(document.querySelector("#car-simular"));
+  await waitFor(() => expect(document.querySelector("#sim-fim")).toBeTruthy());
+  clique(document.querySelector("#sim-fim"));
+  await waitFor(() => expect(document.querySelector("#sim-virada")).toBeTruthy(), { timeout: 20000 });
+  clique(document.querySelector("#sim-virada"));
+  // Fim de temporada
+  expect(document.querySelector("#virada")).toBeTruthy();
+  expect(document.querySelector("#vir-hero").textContent).toMatch(/lugar/);
+  expect(document.querySelector("#vir-financas").textContent).toMatch(/Folha salarial/);
+  for (let i = 0; i < 6 && !document.querySelector("#virada-concluir"); i++) {
+    if (document.querySelector("#vir-base")) expect(document.querySelectorAll(".vir-joia").length).toBe(3);
+    if (document.querySelector("#vir-propostas") && document.querySelector("#virada-seguir").disabled) clique(document.querySelector(".vir-oferta"));
+    clique(document.querySelector("#virada-seguir"));
+  }
+  if (document.querySelector("#virada-concluir").disabled) { clique(document.querySelector("#virada-voltar")); clique(document.querySelector(".vir-oferta")); clique(document.querySelector("#virada-seguir")); }
+  clique(document.querySelector("#virada-concluir"));
+  // Temporada 2
+  expect(document.querySelector("#car-hero").textContent).toMatch(/Temporada 2 · 2028/);
+  const car = JSON.parse(localStorage.getItem("plantel:carreiras"))[id];
+  expect(car.temporada).toBe(2);
+  expect(car.historico.length).toBe(1);
+  expect(JSON.parse(localStorage.getItem("plantel:sim"))?.[id]).toBeUndefined(); // a temporada simulada foi apagada
+  clique(document.querySelector("#pag-voltar"));
+  expect(document.querySelector("#carreira-faixa").textContent).toMatch(/Temporada 2 · 2028/);
+  expect(document.querySelector("#simular-temporada").textContent).toMatch(/2028/);
+  // Voltar ao menu: o resto do site volta ao mundo real
+  clique(document.querySelector("#menu"));
+  expect(document.querySelector("#minhas-carreiras").textContent).toMatch(/Temporada 2 \(2028\)/);
+  expect(document.querySelector(".ini-titulo").textContent).toMatch(/2027/);
+}, 60000);

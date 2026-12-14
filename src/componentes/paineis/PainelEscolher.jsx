@@ -20,7 +20,7 @@ const forcaTxt = (x) => (x == null ? "—" : x.toFixed(1).replace(".", ","));
 export function PainelEscolherTime({ app, titulo = "Escolher time", onEscolher }) {
   const db = app.db;
   // Seus planos: o último aberto primeiro, depois por clube
-  const planos = Object.entries(db.plans || {}).filter(([, p]) => p && D.CL[p.club])
+  const planos = Object.entries(db.plans || {}).filter(([, p]) => p && D.CL[p.club] && !p.carreira)
     .sort(([ia, a], [ib, b]) => (ib === db.last) - (ia === db.last) || D.CL[a.club].n.localeCompare(D.CL[b.club].n) || numeroDoId(ia) - numeroDoId(ib));
   const [aba, setAba] = useState(planos.length ? "planos" : "clubes");
   const ligaInicial = app.plano ? D.CL[app.plano.club].lg : "BRA";
