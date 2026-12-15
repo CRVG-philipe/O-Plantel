@@ -626,6 +626,138 @@
    "calendario": "distribuir as fases entre 0.2 e 0.95 da temporada da liga",
    "confirmado": false,
    "nota": "simplificado: só clubes do site"
+  },
+  "INT": {
+   "nome": "Copa Intercontinental da FIFA 2027",
+   "curto": "Intercontinental",
+   "tipo": "mundial",
+   "premio": "nacional",
+   "confirmado": true,
+   "nota": "regulamento de 2024–2026: seis campeões continentais em jogos únicos; o da Europa entra direto na final",
+   "regra": "Campeões da Champions (temporada que termina no ano), Libertadores, Concacaf Champions Cup, Liga dos Campeões da AFC e da CAF e OFC Pro League do mesmo ano.",
+   "fases": [
+    {
+     "nome": "Eliminatória África-Ásia-Pacífico",
+     "jogos": "unico",
+     "regra": "AFC x OFC, na casa de um dos dois"
+    },
+    {
+     "nome": "Copa África-Ásia-Pacífico",
+     "jogos": "unico",
+     "regra": "vencedor x CAF, na casa de um dos dois"
+    },
+    {
+     "nome": "Dérbi das Américas",
+     "jogos": "unico",
+     "local": "neutro",
+     "regra": "CONMEBOL x Concacaf"
+    },
+    {
+     "nome": "Copa Challenger",
+     "jogos": "unico",
+     "local": "neutro",
+     "regra": "vencedor do Dérbi x vencedor da Copa África-Ásia-Pacífico"
+    },
+    {
+     "nome": "Final",
+     "jogos": "unico",
+     "local": "neutro",
+     "regra": "campeão da Champions x vencedor da Copa Challenger"
+    }
+   ],
+   "desempate": "prorrogação e pênaltis",
+   "calendario": {
+    "anual": {
+     "Eliminatória África-Ásia-Pacífico": 0.62,
+     "Copa África-Ásia-Pacífico": 0.72,
+     "Dérbi das Américas": 1.01,
+     "Copa Challenger": 1.02,
+     "Final": 1.03
+    },
+    "europeu": {
+     "Eliminatória África-Ásia-Pacífico": 0.02,
+     "Copa África-Ásia-Pacífico": 0.12,
+     "Dérbi das Américas": 0.43,
+     "Copa Challenger": 0.44,
+     "Final": 0.45
+    }
+   },
+   "calendario_nota": "fim de agosto, setembro e meados de dezembro (Dérbi, Challenger e final no Catar em 2025 e 2026)"
+  },
+  "MUN": {
+   "nome": "Copa do Mundo de Clubes da FIFA 2029",
+   "nome_base": "Copa do Mundo de Clubes da FIFA",
+   "curto": "Mundial",
+   "tipo": "mundial",
+   "premio": "continental",
+   "confirmado": false,
+   "primeira": 2025,
+   "ciclo": 4,
+   "sede": null,
+   "nota": "formato de 2025 (32 clubes); a FIFA ainda não definiu a sede de 2029 nem confirmou se continua com 32 clubes",
+   "vagas": {
+    "uefa": 12,
+    "conmebol": 6,
+    "afc": 4,
+    "caf": 4,
+    "concacaf": 4,
+    "ofc": 1,
+    "sede": 1
+   },
+   "regra": "Campeões continentais dos 4 anos anteriores (Champions 2024/25 a 2027/28; Libertadores, Concacaf, AFC e CAF de 2025 a 2028) e o resto pelo ranking de cada confederação (aqui, a força do elenco). No máximo 2 clubes por país, a não ser que mais de 2 sejam campeões. OFC: o melhor dos campeões. Sede ainda não definida: a vaga vai ao clube mais forte ainda não classificado.",
+   "fases": [
+    {
+     "nome": "Fase de grupos",
+     "tipo": "grupos",
+     "grupos": 8,
+     "por_grupo": 4,
+     "turnos": 1,
+     "sorteio": "4 potes de 8 pelo ranking (sede no pote 1); no máximo 1 clube da mesma confederação por grupo (UEFA: até 2)",
+     "avancam": 2
+    },
+    {
+     "nome": "Oitavas",
+     "jogos": "unico",
+     "regra": "1A x 2B, 1C x 2D, 1E x 2F, 1G x 2H, 1B x 2A, 1D x 2C, 1F x 2E, 1H x 2G"
+    },
+    {
+     "nome": "Quartas",
+     "jogos": "unico"
+    },
+    {
+     "nome": "Semifinal",
+     "jogos": "unico"
+    },
+    {
+     "nome": "Final",
+     "jogos": "unico"
+    }
+   ],
+   "desempate": "prorrogação e pênaltis; sem disputa de 3º lugar; todos os jogos em campo neutro",
+   "calendario": {
+    "anual": {
+     "Fase de grupos": [
+      0.3,
+      0.36
+     ],
+     "Oitavas": 0.38,
+     "Quartas": 0.4,
+     "Semifinal": 0.42,
+     "Final": 0.44
+    },
+    "europeu": {
+     "Fase de grupos": [
+      1.01,
+      1.05
+     ],
+     "Oitavas": 1.06,
+     "Quartas": 1.07,
+     "Semifinal": 1.08,
+     "Final": 1.09
+    }
+   },
+   "calendario_nota": "meados de junho a meados de julho: no meio da temporada nas ligas de ano fechado; depois do fim nas europeias",
+   "sede_nota": "Quando a FIFA anunciar a sede, escrever aqui a sigla do país (a mesma de PAISES em constantes.js: \"USA\", \"BRA\", \"ESP\"...): a vaga vai ao clube mais forte dele ainda não classificado. Com null, vai ao mais forte do mundo ainda não classificado, de um país com menos de 2 clubes no torneio."
   }
  },
  "por_liga": {
@@ -842,5 +974,121 @@
    "UECL"
   ]
  },
- "fora_nesta_versao": "Concacaf Champions Cup, Leagues Cup, AFC, CAF, Copa Sul-Americana completa (56), Supercopas, Recopa e Mundial de Clubes."
+ "fora_nesta_versao": "Concacaf Champions Cup, Leagues Cup, AFC, CAF, Copa Sul-Americana completa (56), Supercopas e Recopa. Os campeões da Concacaf, da AFC, da CAF e da OFC que vão aos mundiais (INT e MUN) são os reais até 2026 e, depois, uma projeção pela força dos clubes.",
+ "mundiais": {
+  "_sobre": "Confederações dos clubes do site e campeões continentais reais, para a Copa Intercontinental (INT) e a Copa do Mundo de Clubes (MUN). Chave de 'campeoes' = '<confederação>:<ano da final>' (a Champions 2025/26 é 'uefa:2026'; a Liga dos Campeões da AFC 2025/26, 'afc:2026'). Atualizar quando sair um campeão novo. Ligas da Rússia fora (suspensa pela UEFA).",
+  "confederacoes": {
+   "uefa": [
+    "ENG",
+    "ENG2",
+    "ESP",
+    "ESP2",
+    "ITA",
+    "ITA2",
+    "GER",
+    "GER2",
+    "FRA",
+    "FRA2",
+    "POR",
+    "BEL",
+    "SCO",
+    "NOR",
+    "NED",
+    "TUR",
+    "DEN",
+    "SUI",
+    "GRE",
+    "AUT",
+    "SWE",
+    "POL",
+    "CZE",
+    "CRO",
+    "SRB",
+    "UKR",
+    "ROU",
+    "ISR",
+    "HUN",
+    "SVK",
+    "BUL",
+    "CYP",
+    "SVN"
+   ],
+   "conmebol": [
+    "BRA",
+    "BRB",
+    "BRC",
+    "ARG",
+    "ARG2",
+    "COL",
+    "COL2",
+    "URU",
+    "CHI",
+    "CHI2",
+    "PAR",
+    "ECU",
+    "PER",
+    "PER2",
+    "BOL",
+    "VEN"
+   ],
+   "concacaf": [
+    "MEX",
+    "USA",
+    "USL",
+    "CAN",
+    "CRC",
+    "HON"
+   ],
+   "afc": [
+    "SAU",
+    "JPN",
+    "KOR",
+    "CHN",
+    "QAT",
+    "UAE",
+    "AUS"
+   ],
+   "caf": [
+    "EGY",
+    "MAR",
+    "RSA"
+   ],
+   "ofc": []
+  },
+  "clubes_confederacao": {
+   "T800224": "ofc"
+  },
+  "clubes_confederacao_nota": "Auckland FC joga a A-League (Austrália), mas é da Nova Zelândia (OFC): é o único clube da OFC no site e o campeão da OFC Pro League 2026.",
+  "nomes_confederacao": {
+   "uefa": "UEFA",
+   "conmebol": "CONMEBOL",
+   "concacaf": "Concacaf",
+   "afc": "AFC",
+   "caf": "CAF",
+   "ofc": "OFC"
+  },
+  "titulo_continental": {
+   "uefa": "Champions League",
+   "conmebol": "Libertadores",
+   "concacaf": "Concacaf Champions Cup",
+   "afc": "Liga dos Campeões da AFC",
+   "caf": "Liga dos Campeões da CAF",
+   "ofc": "OFC Pro League"
+  },
+  "campeoes": {
+   "uefa:2025": "T1644",
+   "uefa:2026": "T1644",
+   "conmebol:2025": "T5981",
+   "conmebol:2026": "T1963",
+   "concacaf:2025": "T1947",
+   "concacaf:2026": "T1931",
+   "afc:2025": "T34469",
+   "afc:2026": "T34469",
+   "caf:2025": "T175002",
+   "caf:2026": "T7665",
+   "ofc:2026": "T800224"
+  },
+  "campeoes_nota": "PSG (Champions 2024/25 e 2025/26), Flamengo (Libertadores 2025), Palmeiras (Libertadores 2026), Cruz Azul (Concacaf 2025), Toluca (Concacaf 2026), Al-Ahli (AFC 2024/25 e 2025/26), Pyramids (CAF 2024/25), Mamelodi Sundowns (CAF 2025/26), Auckland FC (OFC Pro League 2026). O campeão da OFC 2025 (Auckland City) não está no site.",
+  "intercontinental_2026": "Em andamento (14/12/2026): Al-Ahli 1x0 Auckland FC (26/8), Mamelodi Sundowns 2x1 Al-Ahli (19/9), Palmeiras 2x1 Toluca (9/12, Dérbi das Américas), Palmeiras 0x0 Mamelodi Sundowns, 4x5 nos pênaltis (12/12, Copa Challenger); final PSG x Mamelodi Sundowns em 16/12, no Catar. Campeões anteriores: Real Madrid (2024) e PSG (2025)."
+ }
 }

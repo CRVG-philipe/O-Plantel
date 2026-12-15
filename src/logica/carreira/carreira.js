@@ -10,6 +10,9 @@
 //   ligas { lg: [clubes] }   composição das ligas acompanhadas (acesso e rebaixamento simulados)
 //   tabelas { lg: [clubes na ordem final] } da temporada anterior (vagas nas copas)
 //   rebaixados [clubes], finais { final_lib_2026: { vence }... } campeões da temporada anterior (vagas extras)
+//   campeoes { "<confederação>:<ano>": clube, "INT:<ano>", "MUN:<ano>" } campeões continentais e mundiais de cada ano da
+//     carreira (os representantes da Copa Intercontinental de cada temporada, a Libertadores e a Champions simuladas):
+//     a Copa do Mundo de Clubes (2029, 2033...) é montada com eles
 //   entraram / sairam { lg: [{ k, de|para, tipo }] } para o quadro "Quem chega e quem sai" do simulador
 //   mundo { transf: { id: clube } }, contratos { id: "AAAA-MM" }, bonus { id: pontos de overall }, base [jovens]
 //   historico [temporadas], trofeus [{ t, ano, nome, club }], lendas { id: { n, j, g, a, club } }, noticias [textos]
@@ -28,7 +31,7 @@ import { forcaRapida, idsDoPlano } from "../simulacao/escalar.js";
 import { sortearPlacar } from "../simulacao/motor.js";
 import { classificacao, fecharRodada, garantirRodada, montarEsqueleto, titulos } from "../simulacao/formatos.js";
 import { comporLiga, contextoProjecao, pares, resolverPendencias, rotuloLiga } from "../simulacao/composicao.js";
-import { campanhaCopa, campeaoCopa, copasDaLiga, defCopa, nomeCopa, participantesDe } from "../simulacao/copas.js";
+import { CONFEDS, campanhaCopa, campeaoCopa, copasDaLiga, defCopa, nomeCopa, participantesDe } from "../simulacao/copas.js";
 import { valorDoElenco } from "../simulacao/mercadoIA.js";
 import { esqCopa, nomeClube, tabelaAtual, timeDe, titulosDe } from "../simulacao/temporada.js";
 import { formatoDa } from "../simulacao/formatos.js";
@@ -135,7 +138,7 @@ export function novaCarreira({ club, tecnico = "", plano = null }) {
   p.nome = "Carreira";
   const car = {
     id, v: 1, tecnico: (tecnico || "").trim().slice(0, 30) || "Você", club, clubeInicial: club, criadaEm: Date.now(), temporada: 1, liga: lg,
-    objetivo: objetivoDaTemporada(club, lg, clubes), confianca: 60, ligas: {}, tabelas: {}, rebaixados: [], finais: {}, entraram: {}, sairam: {},
+    objetivo: objetivoDaTemporada(club, lg, clubes), confianca: 60, ligas: {}, tabelas: {}, rebaixados: [], finais: {}, campeoes: {}, entraram: {}, sairam: {},
     mundo: { transf: {} }, contratos: {}, bonus: {}, base: [], historico: [], trofeus: [], lendas: {}, versaoMundo: 0, caixa: p.budget,
     noticias: [`${(tecnico || "").trim() || "O novo técnico"} assume o ${D.CL[club].n} para a temporada ${anoDaTemporada(lg, 1)}.`],
   };
@@ -232,10 +235,18 @@ export function prepararVirada(car, estado, plano) {
     // Referência do prêmio: a média do valor dos elencos dos participantes
     const part = participantesDe(id, estado.copas[id].part);
     const ref = part.length ? part.reduce((s, x) => s + valorDoElenco(x), 0) / part.length : 0;
-    return { id, nome: nomeCopa(id), txt: c.txt, fora: !!c.fora, titulo: !!c.titulo, continental: defCopa(id).tipo === "continental", ref };
+    return { id, nome: nomeCopa(id), txt: c.txt, fora: !!c.fora, titulo: !!c.titulo, continental: (defCopa(id).premio || defCopa(id).tipo) === "continental", ref }; // Mundial de Clubes: prêmio de copa continental; Intercontinental: de copa nacional
   });
   const titCopas = campanhas.filter((c) => c.titulo).map((c) => c.nome.replace(/\s+\d{4}(\/\d{2})?$/, ""));
   const campeoesCopas = Object.fromEntries(Object.keys(estado.copas || {}).map((id) => [id, campeaoCopa(estado.copas[id], esqCopa(estado, id))]));
+  // Campeões continentais e mundiais do ano (guardados na carreira para os mundiais seguintes): os representantes da
+  // Copa Intercontinental, a Libertadores (ano fechado: a do próprio ano) e a Champions (europeia: termina no ano seguinte)
+  const anoCar = 2027 + (D.ANO || 0), repsMundiais = {};
+  const pInt = estado.copas?.INT?.part;
+  if (pInt) for (const c of CONFEDS) if (pInt[c]?.[0]) repsMundiais[`${c}:${pInt.ano}`] = pInt[c][0];
+  if (campeoesCopas.LIB && D.LG[lg]?.cal) repsMundiais[`conmebol:${anoCar}`] = campeoesCopas.LIB;
+  if (campeoesCopas.UCL && !D.LG[lg]?.cal) repsMundiais[`uefa:${anoCar + 1}`] = campeoesCopas.UCL;
+  for (const id of ["INT", "MUN"]) if (campeoesCopas[id]) repsMundiais[`${id}:${estado.copas[id].part.ano}`] = campeoesCopas[id];
 
   // Outras ligas: a pirâmide da liga do clube e as das copas da temporada seguinte (temporadas rápidas)
   const fora = idsDoPlano(plano), m = estado.mercadoIA || null;
@@ -384,7 +395,7 @@ export function prepararVirada(car, estado, plano) {
 
   const orcamentoProximo = Math.round((caixaFinal + fin.saldo) * 10) / 10;
   return {
-    t, ano, lg, n, pos, linha, k, titLiga, titCopas, campanhas, campeoesCopas, caiu, subiu, proximaLiga,
+    t, ano, lg, n, pos, linha, k, titLiga, titCopas, campanhas, campeoesCopas, repsMundiais, caiu, subiu, proximaLiga,
     avaliacao, fin, caixaFinal, orcamentoProximo, destaques, vendas, chegaram: [...chegaram], fica: fica.map((p) => p.id),
     bonusNovo, evolucao, aposentadorias, contratos, base, ofertas, ordens, campeoes, ligasNovas, entraram, sairam, rebaixados,
     transfIA: m?.transf || [], lendasDelta, noticias,
@@ -428,6 +439,11 @@ function montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, de
   // Maiores contratações da janela da IA
   const caras = [...(estado.mercadoIA?.transf || [])].map(([id, para]) => ({ p: D.BYID[id], para })).filter((x) => x.p).sort((a, b) => b.p.v - a.p.v).slice(0, 2);
   for (const x of caras) n.push(`💰 ${x.p.n} trocou o ${nomeClube(x.p.club)} pelo ${nomeClube(x.para)}.`);
+  // Campeões mundiais (quando não é o seu clube)
+  for (const id of ["MUN", "INT"]) {
+    const c0 = estado.copas?.[id], ch = c0 && campeaoCopa(c0, esqCopa(estado, id));
+    if (ch && ch !== k) n.push(`🌍 ${nomeCopa(id)}: ${nomeClube(ch)} é campeão do mundo.`);
+  }
   // Campeões das outras ligas acompanhadas
   for (const [x, ch] of Object.entries(campeoes)) if (x !== lg && ch && piramide(lg).includes(x)) n.push(`${D.LG[x].n}: campeão, ${nomeClube(ch)}.`);
   return n;
@@ -491,6 +507,7 @@ export function concluirVirada(car0, previa, escolhas, planoAtual) {
   if (cc.LIB) car.finais.final_lib_2026 = { vence: cc.LIB, modo: "real" };
   if (cc.SUD) car.finais.final_sud_2026 = { vence: cc.SUD, modo: "real" };
   if (cc.CDB) car.finais.final_cdb_2026 = { vence: cc.CDB, modo: "real" };
+  car.campeoes = { ...(car.campeoes || {}), ...(previa.repsMundiais || {}) };
 
   // Troca de clube (proposta aceita ou demissão)
   car.temporada = t + 1;

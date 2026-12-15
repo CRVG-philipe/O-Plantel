@@ -8,9 +8,14 @@
 // perdedores de outra copa...). As etapas que dependem de resultados só são geradas quando chega a vez delas.
 //
 // Estado de uma copa (em estado.copas[id]): { part, selo, agenda, chaves, grupos, resultados } — o mesmo jeito das ligas.
+//
+// Mundiais (14/12/2026): a Copa Intercontinental (INT, todo ano, em dezembro) e a Copa do Mundo de Clubes (MUN, de 4 em
+// 4 anos a partir de 2025, em junho e julho) entram em todas as ligas, no ano certo (mundiaisDaTemporada). Os
+// representantes de cada confederação são os campeões reais (copas.json, "mundiais.campeoes"), os campeões guardados pela
+// carreira, o campeão da Libertadores da própria temporada (quando ela é simulada) ou uma projeção pela força.
 import { D } from "../dados.js";
 import { PAISES } from "../constantes.js";
-import { embaralhar, rngDe } from "./aleatorio.js";
+import { embaralhar, mulberry32, misturar, rngDe } from "./aleatorio.js";
 import { roundRobin } from "./formatos.js";
 import { novaLinha, registrarJogo, ordenarTabela } from "./tabela.js";
 import { forcaRapida } from "./escalar.js";
@@ -19,6 +24,8 @@ import { disputaDoSorteio } from "./penaltis.js";
 
 export const defCopa = (id) => D.COPAS?.copas?.[id] || null;
 export const nomeCopa = (id) => defCopa(id)?.nome || id;
+// Nome curto (seletor de competições e listas): "Intercontinental", "Mundial"... (sem ele, o nome sem o ano)
+export const nomeCurtoCopa = (id) => defCopa(id)?.curto || nomeCopa(id).replace(/\s+\d{4}(\/\d{2})?$/, "");
 export const copasDaLiga = (lg) => (D.COPAS?.por_liga?.[lg] || []).filter((id) => defCopa(id));
 export const ligasComCopa = (id) => Object.entries(D.COPAS?.por_liga || {}).filter(([, l]) => l.includes(id)).map(([lg]) => lg);
 const NOME_FASE = { 2: "Final", 4: "Semifinal", 8: "Quartas", 16: "Oitavas", 32: "16 avos", 64: "32 avos", 128: "64 avos" };
@@ -193,6 +200,8 @@ export function participantesDe(id, part) {
   if (id === "UCL") return todosUcl(part);
   if (id === "UEL" || id === "UECL") return [...part.fixos];
   if (id === "CDB") return [...part.a, ...part.baixo];
+  if (id === "INT") return CONFEDS.flatMap((c) => part[c] || []);
+  if (id === "MUN") return [...part.campeoes, ...part.ranking, ...part.sede];
   return [...(part.todos || [])];
 }
 // Como o clube entra: "grupos", "pré", "qualificação", "1ª fase"...
@@ -201,7 +210,110 @@ export function comoEntra(id, part, k) {
   if (id === "SUD") return part.direto.includes(k) ? "fase de grupos" : part.primeira.includes(k) ? "primeira fase" : null;
   if (id === "UCL") return part.diretos.includes(k) ? "fase de liga" : part.qualCamp.includes(k) || part.qualLiga.includes(k) ? "qualificação" : null;
   if (id === "CDB") return part.a.includes(k) ? "5ª fase" : part.baixo.includes(k) ? "1ª fase" : null;
+  if (id === "INT") {
+    const c = CONFEDS.find((x) => (part[x] || []).includes(k));
+    return !c ? null : c === "uefa" ? "final" : c === "conmebol" || c === "concacaf" ? "Dérbi das Américas" : c === "caf" ? "Copa África-Ásia-Pacífico" : "eliminatória";
+  }
+  if (id === "MUN") return participantesDe(id, part).includes(k) ? "fase de grupos" : null;
   return participantesDe(id, part).includes(k) ? (id === "UEL" || id === "UECL" ? "fase de liga" : "1ª fase") : null;
+}
+
+// ---------- Mundiais: Copa Intercontinental (INT) e Copa do Mundo de Clubes (MUN) ----------
+export const CONFEDS = ["uefa", "conmebol", "concacaf", "afc", "caf", "ofc"];
+const MUNDIAIS = () => D.COPAS?.mundiais || {};
+const cacheConfed = new Map();
+// Confederação de um clube (pela liga; exceções em "clubes_confederacao", como o Auckland FC na liga australiana)
+export function confedDe(k) {
+  if (cacheConfed.has(k)) return cacheConfed.get(k);
+  const M = MUNDIAIS(), lg = D.CL[k]?.lg;
+  const c = M.clubes_confederacao?.[k] || Object.entries(M.confederacoes || {}).find(([, l]) => l.includes(lg))?.[0] || null;
+  cacheConfed.set(k, c);
+  return c;
+}
+export const nomeConfed = (c) => MUNDIAIS().nomes_confederacao?.[c] || c.toUpperCase();
+// Ano da final de um título continental (a Champions 2027/28 é 2028) e o nome: "Libertadores 2027", "Champions League 2027/28"
+export const tituloContinental = (c, ano) => `${MUNDIAIS().titulo_continental?.[c] || nomeConfed(c)} ${c === "uefa" || c === "afc" || c === "caf" ? `${ano - 1}/${String(ano % 100).padStart(2, "0")}` : ano}`;
+// Ano da Intercontinental e da Copa do Mundo de Clubes que caem na temporada da liga lg (null = não tem Mundial nela).
+// A Intercontinental é em dezembro: na temporada 2027 (ano fechado) e na 2027/28 (europeia), é a de 2027. O Mundial é em
+// junho/julho: na temporada 2029 (ano fechado) ou depois do fim da 2028/29 (europeia).
+export function mundiaisDaTemporada(lg) {
+  const a = 2027 + (D.ANO || 0), cal = !!D.LG[lg]?.cal, m = defCopa("MUN");
+  const anoMun = cal ? a : a + 1;
+  return { INT: defCopa("INT") ? a : null, MUN: m && (anoMun - (m.primeira || 2025)) % (m.ciclo || 4) === 0 ? anoMun : null, cal };
+}
+// Ano da Copa do Mundo de Clubes da temporada da carreira (para o nome: "Copa do Mundo de Clubes da FIFA 2033")
+export function proximoMundial(ano) { const m = defCopa("MUN") || {}, p = m.primeira || 2025, c = m.ciclo || 4; return ano + ((c - ((ano - p) % c)) % c); }
+
+// Clubes da confederação que podem ser campeões continentais (só da 1ª divisão) ou entrar pelo ranking
+const clubesDaConfed = (c) => D.CLUBS.filter((x) => confedDe(x.k) === c && (D.LG[x.lg]?.div || 1) === 1 && !x.criado).map((x) => x.k);
+// Campeão continental de um ano: o real (copas.json), o guardado pela carreira ou uma projeção pela força (sorteio entre
+// os 16 mais fortes da confederação, com peso e^((força − força do melhor) / 2): o mais forte ganha mais vezes)
+export function campeaoContinental(c, ano, { campeoes = {}, semente = 0, forca = forcaRapida } = {}) {
+  const chave = `${c}:${ano}`;
+  for (const fonte of [campeoes, MUNDIAIS().campeoes || {}]) if (fonte[chave] && D.CL[fonte[chave]]) return { k: fonte[chave], selo: "real" };
+  const cands = clubesDaConfed(c).sort(porForca(forca)).slice(0, 16);
+  if (!cands.length) return null;
+  const f0 = forca(cands[0]), pesos = cands.map((k) => Math.exp((forca(k) - f0) / 2)), tot = pesos.reduce((s, x) => s + x, 0);
+  let r = mulberry32(misturar(semente, "continental", chave))() * tot;
+  for (let i = 0; i < cands.length; i++) { r -= pesos[i]; if (r <= 0) return { k: cands[i], selo: "projeção" }; }
+  return { k: cands[cands.length - 1], selo: "projeção" };
+}
+
+// Copa Intercontinental do ano: um representante por confederação. libNaTemporada = a Libertadores do mesmo ano é
+// simulada nesta temporada (o campeão dela entra no Dérbi quando a final acontecer).
+export function classificarIntercontinental({ ano, cal, libNaTemporada = false, campeoes = {}, semente = 0, forca = forcaRapida }) {
+  const part = { ano, cal, libNaTemporada: false, selo: {}, motivo: {} };
+  for (const c of CONFEDS) {
+    part[c] = [];
+    const conhecido = campeoes[`${c}:${ano}`] || MUNDIAIS().campeoes?.[`${c}:${ano}`];
+    if (c === "conmebol" && libNaTemporada && !conhecido) { part.libNaTemporada = true; continue; }
+    const x = campeaoContinental(c, ano, { campeoes, semente, forca });
+    if (!x) continue;
+    part[c] = [x.k];
+    part.selo[x.k] = x.selo;
+    part.motivo[x.k] = `${x.selo === "real" ? "Campeão" : "Projeção de campeão"}: ${tituloContinental(c, ano)}`;
+  }
+  return part;
+}
+
+// Copa do Mundo de Clubes do ano: campeões continentais dos 4 anos anteriores + ranking de cada confederação (aqui, a
+// força), no máximo 2 por país (a não ser que mais de 2 sejam campeões), e a vaga da sede
+export function classificarMundial({ ano, cal, campeoes = {}, semente = 0, forca = forcaRapida }) {
+  const def = defCopa("MUN"), vagas = def.vagas || {}, part = { ano, cal, campeoes: [], ranking: [], sede: [], selo: {}, motivo: {}, conf: {} };
+  const ja = new Set(), porPais = {};
+  const add = (lista, k, selo, motivo) => { lista.push(k); ja.add(k); part.selo[k] = selo; part.motivo[k] = motivo; part.conf[k] = confedDe(k); porPais[paisDe(k)] = (porPais[paisDe(k)] || 0) + 1; };
+  const anos = [ano - 4, ano - 3, ano - 2, ano - 1];
+  for (const c of CONFEDS) {
+    const n = vagas[c] || 0;
+    if (!n) continue;
+    // Campeões (um clube conta uma vez); na OFC, só o melhor deles
+    let camp = [];
+    for (const y of anos) {
+      const x = campeaoContinental(c, y, { campeoes, semente, forca });
+      if (!x) continue;
+      const ja1 = camp.find((z) => z.k === x.k);
+      if (!ja1) camp.push({ ...x, y });
+      else if (x.selo === "real") Object.assign(ja1, x, { y }); // o título real vale mais que a projeção do mesmo clube
+    }
+    if (c === "ofc") camp = camp.sort((a, b) => forca(b.k) - forca(a.k)).slice(0, 1);
+    for (const x of camp.slice(0, n)) add(part.campeoes, x.k, x.selo, `${x.selo === "real" ? "Campeão" : "Projeção de campeão"}: ${tituloContinental(c, x.y)}`);
+    // Ranking: os mais fortes da confederação, com no máximo 2 por país
+    let falta = n - Math.min(n, camp.length);
+    for (const k of clubesDaConfed(c).sort(porForca(forca))) {
+      if (falta <= 0) break;
+      if (ja.has(k) || (porPais[paisDe(k)] || 0) >= 2) continue;
+      add(part.ranking, k, "projeção", `Ranking da ${nomeConfed(c)}`);
+      falta--;
+    }
+  }
+  // Sede: o clube mais forte do país-sede ainda não classificado ("sede" no copas.json, sigla do país, como "USA").
+  // Sem sede definida: o mais forte do mundo ainda não classificado, de um país com menos de 2 clubes no torneio.
+  if (vagas.sede) {
+    const todos = D.CLUBS.filter((x) => (D.LG[x.lg]?.div || 1) === 1 && !x.criado && confedDe(x.k) && (!def.sede || paisDe(x.k) === def.sede)).map((x) => x.k).sort(porForca(forca));
+    const k = todos.find((x) => !ja.has(x) && (def.sede || (porPais[paisDe(x)] || 0) < 2));
+    if (k) add(part.sede, k, "projeção", def.sede ? "País-sede" : "Vaga do país-sede (sede ainda não definida pela FIFA)");
+  }
+  return part;
 }
 
 // ---------- Esqueleto de cada copa ----------
@@ -262,6 +374,27 @@ export function esqueletoCopa(id, part) {
     while (n > 12) { const alvo = Math.max(12, Math.ceil(n / 2)); f = { venc: nova({ tipo: "ko", fase: `Fase ${k++}`, cal: "Fases 1 a 4", bloco: "Fases 1 a 4", jogos: "unico", regra: "reduzir", alvo, fonte: f, mandoMenor: true }) }; n = alvo; }
     const quinta = nova({ tipo: "ko", fase: "5ª fase", cal: "5ª fase (32 clubes)", bloco: "Mata-mata", jogos: "ida_volta", regra: "cabecas", cab: { part: "a" }, outros: f });
     mataAte1({ venc: quinta }, Math.max(2, pot2(Math.ceil((part.a.length + n) / 2))), { jogos: "ida_volta" });
+  } else if (id === "INT") {
+    // Copa Intercontinental: AFC x OFC → vencedor x CAF; CONMEBOL x Concacaf (Dérbi das Américas); Challenger entre os
+    // dois vencedores; final contra o campeão da Europa. Jogos únicos; do Dérbi em diante, em campo neutro.
+    E.def = { ...def, calendario: def.calendario?.[part.cal ? "anual" : "europeu"] };
+    const ko = (fase, fonte, neutro) => nova({ tipo: "ko", fase, cal: fase, bloco: "Copa Intercontinental", jogos: "unico", regra: "sorteio", neutro, fonte });
+    const e1 = ko("Eliminatória África-Ásia-Pacífico", { soma: [{ part: "afc" }, { part: "ofc" }] }, false);
+    const e2 = ko("Copa África-Ásia-Pacífico", { soma: [{ part: "caf" }, { venc: e1 }] }, false);
+    const am = [{ part: "conmebol" }, { part: "concacaf" }];
+    if (part.libNaTemporada) am.unshift({ campeao: "LIB" });
+    const e3 = ko("Dérbi das Américas", { soma: am }, true);
+    const e4 = ko("Copa Challenger", { soma: [{ venc: e3 }, { venc: e2 }] }, true);
+    ko("Final", { soma: [{ part: "uefa" }, { venc: e4 }] }, true);
+  } else if (id === "MUN") {
+    // Copa do Mundo de Clubes (formato de 2025): 8 grupos de 4 em turno único, 2 de cada grupo às oitavas (chave fixa),
+    // mata-mata em jogo único até a final; tudo em campo neutro
+    E.def = { ...def, calendario: def.calendario?.[part.cal ? "anual" : "europeu"] };
+    const g = nova({ tipo: "grupos", fase: "Fase de grupos", cal: "Fase de grupos", bloco: "Fase de grupos", nGrupos: 8, rodadas: 3, turnos: 1, neutro: true, restr: "confed",
+      primeiros: { part: "sede" }, fonte: { soma: [{ part: "campeoes" }, { part: "ranking" }, { part: "sede" }] } });
+    E.grupos = g;
+    let f = nova({ tipo: "ko", fase: "Oitavas", cal: "Oitavas", bloco: "Mata-mata", jogos: "unico", neutro: true, regra: "cruzado", grupo: g });
+    for (const fase of ["Quartas", "Semifinal", "Final"]) f = nova({ tipo: "ko", fase, cal: fase, bloco: "Mata-mata", jogos: "unico", neutro: true, regra: "ordem", fonte: { venc: f } });
   } else {
     // copas nacionais: byes para os mais fortes até fechar potência de 2; mando do clube de divisão menor
     mataAte1({ part: "todos" }, part.todos.length, { jogos: def.jogos || "unico", semifinal: def.semifinal, mandoMenor: true });
@@ -274,6 +407,8 @@ function avaliar(f, mundo, id) {
   if (!f) return [];
   const c = mundo.copas[f.copa || id], Ec = mundo.esq[f.copa || id];
   if (f.soma) return f.soma.flatMap((x) => avaliar(x, mundo, id));
+  // Campeão de outra copa da mesma temporada (o da Libertadores no Dérbi das Américas)
+  if (f.campeao) { const cc = mundo.copas[f.campeao], Ee = mundo.esq[f.campeao]; const ch = cc && Ee ? campeaoCopa(cc, Ee) : null; return ch ? [ch] : []; }
   if (f.part) return [...(c?.part?.[f.part] || [])];
   if (f.venc != null) { const ch = c?.chaves[f.venc]; return ch ? [...ch.vence, ...ch.passam].filter(Boolean) : []; }
   if (f.perd != null) {
@@ -323,6 +458,7 @@ function parearAleatorio(lista, rng, forca, mandoMenor) {
   return { pares, passam };
 }
 
+const CRUZAMENTO = [[0, 1], [2, 3], [4, 5], [6, 7], [1, 0], [3, 2], [5, 4], [7, 6]];
 function gerarKo(e, mundo, id, rng) {
   const forca = mundo.forca;
   let pares = [], passam = [];
@@ -342,6 +478,15 @@ function gerarKo(e, mundo, id, rng) {
     const por = {};
     for (const k of avaliar(e.fonte, mundo, id)) (por[paisDe(k)] = por[paisDe(k)] || []).push(k);
     for (const l of Object.values(por)) { const r = parearAleatorio(l, rng, forca, false); pares.push(...r.pares); passam.push(...r.passam); }
+  } else if (e.regra === "ordem") {
+    // Chave fixa: os vencedores da fase anterior, na ordem dos confrontos, jogam dois a dois (1º x 2º, 3º x 4º...)
+    const L = avaliar(e.fonte, mundo, id);
+    for (let j = 0; j + 1 < L.length; j += 2) pares.push([L[j], L[j + 1]]);
+    if (L.length % 2) passam.push(L[L.length - 1]);
+  } else if (e.regra === "cruzado") {
+    // Oitavas do Mundial de Clubes: 1A x 2B, 1C x 2D, 1E x 2F, 1G x 2H, 1B x 2A, 1D x 2C, 1F x 2E, 1H x 2G
+    const prim = avaliar({ grupo: e.grupo, pos: 1 }, mundo, id), seg = avaliar({ grupo: e.grupo, pos: 2 }, mundo, id);
+    for (const [a, b] of CRUZAMENTO) if (prim[a] && seg[b]) pares.push([prim[a], seg[b]]);
   } else if (e.regra === "cabecas") {
     const cab = embaralhar(rng, avaliar(e.cab, mundo, id)), outros = embaralhar(rng, avaliar(e.outros, mundo, id));
     const grupoDe = {};
@@ -365,21 +510,43 @@ function gerarKo(e, mundo, id, rng) {
 }
 
 // Grupos de 4: potes por força; no máximo um clube do mesmo país por grupo quando possível
+// Mundial de Clubes (restr "confed"): no máximo 1 clube da mesma confederação por grupo (UEFA: até 2), e quem vem
+// em "primeiros" (a sede) fica no pote 1; turno único (turnos 1) e campo neutro (neutro)
 function gerarGrupos(e, mundo, id, rng) {
-  const L = [...new Set(avaliar(e.fonte, mundo, id))].sort(porForca(mundo.forca));
+  const prim = e.primeiros ? avaliar(e.primeiros, mundo, id) : [];
+  const L = [...prim, ...[...new Set(avaliar(e.fonte, mundo, id))].filter((k) => !prim.includes(k)).sort(porForca(mundo.forca))];
   const G = e.nGrupos, grupos = Array.from({ length: G }, (_, i) => ({ nome: `Grupo ${"ABCDEFGHIJKL"[i]}`, clubes: [] }));
   for (let p = 0; p * G < L.length; p++) {
     const pote = embaralhar(rng, L.slice(p * G, p * G + G));
     let melhor = null;
-    for (let t = 0; t < 30 && !melhor; t++) {
+    if (e.restr === "confed") melhor = distribuir(pote, grupos, rng);
+    else for (let t = 0; t < 30 && !melhor; t++) {
       const tent = t ? embaralhar(rng, pote) : pote;
       if (tent.every((k, gi) => !grupos[gi].clubes.some((x) => paisDe(x) === paisDe(k)))) melhor = tent;
     }
     (melhor || pote).forEach((k, gi) => grupos[gi].clubes.push(k));
   }
-  const listas = grupos.map((g) => roundRobin(g.clubes, 2, rng));
-  const rodadas = Array.from({ length: e.rodadas }, (_, r) => listas.flatMap((l) => l[r] || []));
+  const listas = grupos.map((g) => roundRobin(g.clubes, e.turnos || 2, rng));
+  const rodadas = Array.from({ length: e.rodadas }, (_, r) => listas.flatMap((l) => l[r] || []).map(([a, b]) => (e.neutro ? [a, b, 1] : [a, b])));
   return { grupos, rodadas };
+}
+// Um clube do pote para cada grupo, respeitando a regra das confederações (busca com volta atrás; null se não der)
+function distribuir(pote, grupos, rng) {
+  const cabe = (gi, k) => { const c = confedDe(k); return grupos[gi].clubes.filter((x) => confedDe(x) === c).length < (c === "uefa" ? 2 : 1); };
+  const ordem = embaralhar(rng, pote), escolha = new Array(pote.length), usado = new Set();
+  let passos = 0;
+  const ir = (gi) => {
+    if (gi === pote.length) return true;
+    if (++passos > 20000) return false;
+    for (const k of ordem) {
+      if (usado.has(k) || !cabe(gi, k)) continue;
+      usado.add(k); escolha[gi] = k;
+      if (ir(gi + 1)) return true;
+      usado.delete(k);
+    }
+    return false;
+  };
+  return ir(0) ? escolha : null;
 }
 
 // Potes por força, com no máximo metade de cada pote do mesmo país (quem passa disso vai para o pote seguinte):
@@ -552,7 +719,8 @@ export function vistasCopa(id, c, E) {
 
 // Campanha do clube numa copa: "Campeão", "Vice", "Eliminado nas quartas (para o X)", "Fase de grupos (3º)"...
 export function campanhaCopa(id, c, E, k) {
-  if (!participantesDe(id, c.part).includes(k)) return { txt: "Não se classificou", fora: true };
+  const jogou = Object.values(c.chaves || {}).some((ch) => ch.pares.some((p) => p.includes(k)) || ch.passam.includes(k));
+  if (!participantesDe(id, c.part).includes(k) && !jogou) return { txt: "Não se classificou", fora: true };
   if (campeaoCopa(c, E) === k) return { txt: "Campeão", titulo: true };
   for (let i = E.etapas.length - 1; i >= 0; i--) {
     const e = E.etapas[i];

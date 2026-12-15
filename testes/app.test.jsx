@@ -1269,7 +1269,7 @@ test("simulador da temporada: página própria, previsão, vagas em aberto, jogo
   expect(painel().querySelectorAll("#sim-atual .card")[0].querySelectorAll(".sim-linha").length).toBe(20);
   expect(painel().querySelectorAll("#sim-atual .card")[1].textContent).toMatch(/38j/);
   clique(noPainel().getByRole("button", { name: /Fechar/ }));
-  expect(document.querySelector("#sim-status").textContent).toBe("Antes da temporada · 38 rodadas e 3 copas");
+  expect(document.querySelector("#sim-status").textContent).toBe("Antes da temporada · 38 rodadas e 4 copas");
   // Copas: Copa do Brasil, Libertadores (Flamengo garantido nos grupos) e Sul-Americana; finais de 2026 já disputadas
   expect(document.querySelector("#copa-LIB summary").textContent).toContain("Classificado · fase de grupos");
   expect(document.querySelector("#copa-CDB summary").textContent).toContain("Classificado · 5ª fase");
@@ -1353,9 +1353,9 @@ test("simulador da temporada: página própria, previsão, vagas em aberto, jogo
   expect(document.querySelectorAll("#sim-selecao .sim-campo-jog").length).toBe(11);
   expect(document.querySelectorAll("#sim-selecao .kv").length).toBe(11);
   expect(document.querySelector("#sim-prev-res").textContent).toMatch(/Resultado\d+º/);
-  // Campanha nas copas e o campeão de cada uma
-  expect(document.querySelectorAll("#sim-copas-clube .sim-copa-linha").length).toBe(3);
-  expect(document.querySelectorAll("#sim-copas-clube .sim-copa-campeao").length).toBe(3);
+  // Campanha nas copas e o campeão de cada uma (Copa do Brasil, Libertadores, Sul-Americana e Intercontinental)
+  expect(document.querySelectorAll("#sim-copas-clube .sim-copa-linha").length).toBe(4);
+  expect(document.querySelectorAll("#sim-copas-clube .sim-copa-campeao").length).toBe(4);
   // Tabela da Libertadores: fase de grupos (8 grupos de 4) e o mata-mata em chaveamento
   clique(document.querySelector("#sv-tabela"));
   clique(document.querySelector("#sc-LIB"));
@@ -1385,7 +1385,7 @@ test("simulador da temporada: página própria, previsão, vagas em aberto, jogo
   expect(sim().rodadaAtual).toBe(0);
   expect(sim().semente).not.toBe(semente);
   expect(sim().escolhas["BRA>BRB"].sel.sort()).toEqual(["T1957", "T1966", "T5926"]);
-  expect(document.querySelector("#sim-status").textContent).toBe("Antes da temporada · 38 rodadas e 3 copas");
+  expect(document.querySelector("#sim-status").textContent).toBe("Antes da temporada · 38 rodadas e 4 copas");
   // Voltar ao plano
   clique(document.querySelector("#sim-voltar"));
   expect(document.querySelector("#simulador")).toBeNull();
@@ -1399,7 +1399,7 @@ test("simulador com formato especial (Argentina): seletor Apertura | Clausura | 
   clique(await screen.findByRole("button", { name: /2027/ }));
   clique(document.querySelector("#simular-temporada"));
   expect(document.querySelector("#sim-liga").textContent).toBe("Liga Profesional 2027");
-  expect(document.querySelector("#sim-status").textContent).toMatch(/^Antes da temporada · \d+ rodadas e 3 copas$/);
+  expect(document.querySelector("#sim-status").textContent).toMatch(/^Antes da temporada · \d+ rodadas e 4 copas$/);
   clique(document.querySelector("#sim-fim"));
   clique(document.querySelector("#sv-tabela"));
   const fases = [...document.querySelectorAll("#sim-fases button")].map((b) => b.textContent);

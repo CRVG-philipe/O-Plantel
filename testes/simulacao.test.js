@@ -166,7 +166,7 @@ test("copas: Libertadores 2027 com 47 clubes (32 nos grupos); Flamengo, Palmeira
   for (const semente of [1, 2, 3]) {
     const P = planoDe(porNome("BRA", "Flamengo"));
     const E = criarEstado(P, { semente });
-    expect(Object.keys(E.copas).sort()).toEqual(["CDB", "LIB", "SUD"]);
+    expect(Object.keys(E.copas).sort()).toEqual(["CDB", "INT", "LIB", "SUD"]);
     const lib = E.copas.LIB.part;
     expect(lib.grupos.length + lib.pre.length).toBe(47);
     expect(lib.pre.length).toBe(19);
@@ -228,7 +228,7 @@ test("copas: Champions 2027/28 com 36 na fase de liga, 8 jogos por clube e nenhu
 test("copas: mesma semente → mesmos campeões; o calendário intercala liga e copas", () => {
   const P = planoDe(porNome("BRA", "Flamengo"));
   const a = simularAte(criarEstado(P, { semente: 9 }), P, 999), b = simularAte(criarEstado(P, { semente: 9 }), P, 999);
-  for (const id of ["CDB", "LIB", "SUD"]) expect(campeaoDe(a, id)).toBe(campeaoDe(b, id));
+  for (const id of ["CDB", "LIB", "SUD", "INT"]) expect(campeaoDe(a, id)).toBe(campeaoDe(b, id));
   expect(a.estatisticas).toEqual(b.estatisticas);
   const datas = datasDe(a);
   expect(datas.filter((x) => x.c === "liga").length).toBe(38);

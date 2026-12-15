@@ -4,7 +4,7 @@ import { afterEach, beforeAll, expect, test } from "vitest";
 import { D, carregarDados } from "../src/logica/dados.js";
 import { criarEstado, simularDatas, totalDatas, tabelaAtual } from "../src/logica/simulacao/temporada.js";
 import { concluirVirada, novaCarreira, prepararVirada, objetivoDaTemporada, piramide, financasDaTemporada, avaliar, anoDaTemporada } from "../src/logica/carreira/carreira.js";
-import { aposenta, deltaOvr, deslocarAnos, sincronizarMundo, trajetoria } from "../src/logica/carreira/mundo.js";
+import { aposenta, deltaOvr, deslocarAnos, h01, sincronizarMundo, trajetoria } from "../src/logica/carreira/mundo.js";
 import { rotuloLiga } from "../src/logica/simulacao/composicao.js";
 import { escalarSozinho } from "../src/logica/escalacao.js";
 
@@ -78,10 +78,12 @@ test("carreira: 3 temporadas do Flamengo com o simulador (liga, copas, acesso/re
 test("mundo: evolução pela idade, aposentadoria de veteranos, sorteios variados e anos nos rótulos", () => {
   // Jovem com potencial alto sobe; veterano cai (média de muitos jogadores fictícios)
   const media = (a, o) => { let s = 0; for (let i = 0; i < 400; i++) s += deltaOvr("X" + i, 1, a, o); return s / 400; };
-  expect(media(18, 60)).toBeGreaterThan(2);
-  expect(media(26, 75)).toBeGreaterThan(-0.7);
-  expect(media(26, 75)).toBeLessThan(0.7);
-  expect(media(33, 75)).toBeLessThan(-1.8);
+  expect(media(18, 60)).toBeGreaterThan(1.2);
+  expect(media(26, 75)).toBeGreaterThan(0.2); // no auge ainda sobe um pouco
+  expect(media(26, 75)).toBeLessThan(0.9);
+  expect(media(28, 75)).toBeGreaterThan(0); // 28 anos: mantém ou sobe, na média
+  expect(media(31, 75)).toBeLessThan(-0.4);
+  expect(media(33, 75)).toBeLessThan(-1.4);
   expect(media(19, 91)).toBeLessThan(1.5); // quem já é craque cresce pouco
   // Ids vizinhos não evoluem igual (sorteio bem misturado)
   const viz = new Set(Array.from({ length: 30 }, (_, i) => deltaOvr("T42-" + i, 1, 21, 70)));
@@ -120,3 +122,37 @@ test("finanças e diretoria: campeão ganha mais que o último; demissão abaixo
   const fla = porNome("BRA", "Flamengo");
   expect(objetivoDaTemporada(fla, "BRA", D.CLUBS.filter((c) => c.lg === "BRA").map((c) => c.k)).tipo).toBe("titulo");
 });
+
+test("evolução: aos 27 e 28 anos sobem mais jogadores do que caem; aos 31, caem mais", () => {
+  for (const idade of [27, 28]) {
+    let sobem = 0, caem = 0;
+    for (let i = 0; i < 1000; i++) { const d = deltaOvr("E" + i, 1, idade, 72); if (d > 0) sobem++; if (d < 0) caem++; }
+    expect(sobem).toBeGreaterThan(2 * caem);
+  }
+  let sobem = 0, caem = 0;
+  for (let i = 0; i < 1000; i++) { const d = deltaOvr("E" + i, 1, 31, 72); if (d > 0) sobem++; if (d < 0) caem++; }
+  expect(caem).toBeGreaterThan(2 * sobem);
+});
+
+test("mundo estável: em 10 temporadas o overall médio e o número de craques ficam parecidos com os de hoje", () => {
+  // O mundo inteiro (sem as transferências): evolução, aposentadoria e um jovem da base no lugar de quem para
+  let ps = D.ALL.filter((p) => p.ovr != null && p.a).map((p) => ({ id: p.id, o: p.ovr, a: p.a }));
+  const medir = () => ({ media: ps.reduce((s, p) => s + p.o, 0) / ps.length, craques: ps.filter((p) => p.o >= 85).length, bons: ps.filter((p) => p.o >= 80).length });
+  const antes = medir();
+  for (let t = 1; t < 10; t++) {
+    ps = ps.map((p) => {
+      if (aposenta(p.id, t, p.a, p.o)) {
+        const id = `R${t}-${p.id}`; // como o substituto em mundo.js
+        return { id, o: Math.max(48, Math.min(76, Math.round(p.o - 10 + h01("rovr", id) * 8))), a: 17 + Math.floor(h01("rida", id) * 3) };
+      }
+      return { id: p.id, o: Math.max(40, Math.min(94, p.o + deltaOvr(p.id, t, p.a, p.o))), a: p.a + 1 };
+    });
+  }
+  const depois = medir();
+  console.log("mundo: hoje", antes, "daqui a 9 temporadas", depois);
+  expect(Math.abs(depois.media - antes.media)).toBeLessThan(1.5);
+  expect(depois.craques).toBeLessThan(antes.craques * 1.6);
+  expect(depois.craques).toBeGreaterThan(antes.craques * 0.6);
+  expect(depois.bons).toBeLessThan(antes.bons * 1.6);
+});
+

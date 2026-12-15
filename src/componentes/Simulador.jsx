@@ -68,7 +68,7 @@ function carregar(plano, chave) {
 const ABAS = [["resumo", "Resumo"], ["tabela", "Tabela"], ["jogos", "Jogos"], ["estat", "Estatísticas"]];
 // Nome curto de uma copa para botões: sem o ano ("Copa Libertadores 2027" → "Libertadores")
 // ("Champions League 2027/28" → "Champions", para os botões caberem no celular)
-export const copaCurta = (id) => nomeCopa(id).replace(/\s+\d{4}(\/\d{2})?$/, "").replace(/^Copa (?!do |del |de )/, "").replace(/ League$/, "");
+export const copaCurta = (id) => defCopa(id)?.curto || nomeCopa(id).replace(/\s+\d{4}(\/\d{2})?$/, "").replace(/^Copa (?!do |del |de )/, "").replace(/ League$/, "");
 // Texto do botão de jogar: "Jogar rodada 15", "Jogar Libertadores"
 function rotuloProximo(estado, k) {
   const px = proximoJogo(estado, k);
@@ -157,7 +157,13 @@ export default function Simulador({ app }) {
   const Comps = ({ comTotal }) => (ids.length > 0 ? (
     <div className="seg sim-comps" role="group" aria-label="Competição" id="sim-comps">
       {[...(comTotal ? [["total", "Total"]] : []), ["liga", "Liga"], ...ids.map((id) => [id, copaCurta(id)])].map(([c, nome]) => (
-        <button key={c} id={"sc-" + c} aria-pressed={(comp === "total" && !comTotal ? "liga" : comp) === c} onClick={() => setComp(c)}>{nome}</button>
+        <button key={c} id={"sc-" + c} aria-pressed={(comp === "total" && !comTotal ? "liga" : comp) === c} onClick={() => setComp(c)}
+          // No celular a fileira rola para o lado: a competição escolhida fica sempre à vista (só rola a fileira, nunca a página)
+          ref={(el) => {
+            if (!el || el.getAttribute("aria-pressed") !== "true") return;
+            const pai = el.parentElement, r = el.getBoundingClientRect(), p = pai.getBoundingClientRect();
+            if (r.left < p.left || r.right > p.right) pai.scrollLeft += r.left - p.left - 8;
+          }}>{nome}</button>
       ))}
     </div>
   ) : null);
@@ -518,6 +524,9 @@ function gruposDeParticipantes(id, p) {
   if (id === "UEL") return [["Fase de liga", p.fixos], ["+ 7 eliminados da qualificação da Champions", []]];
   if (id === "UECL") return [["Fase de liga", p.fixos]];
   if (id === "CDB") return [["5ª fase (Série A)", p.a], ["Fases 1 a 4 (Séries B e C)", p.baixo]];
+  if (id === "INT") return [["Final · campeão da Europa", p.uefa], [`Dérbi das Américas${p.libNaTemporada ? " · + o campeão da Libertadores desta temporada" : ""}`, [...p.conmebol, ...p.concacaf]],
+    ["Copa África-Ásia-Pacífico · campeão da África", p.caf], ["Eliminatória · campeões da Ásia e da Oceania", [...p.afc, ...p.ofc]]];
+  if (id === "MUN") return [["Campeões continentais dos últimos 4 anos", p.campeoes], ["Ranking das confederações", p.ranking], ["País-sede", p.sede]];
   return [["Participantes", p.todos || []]];
 }
 
@@ -534,7 +543,9 @@ function CopasAntes({ estado, k, refazer }) {
         <h2><span>Copas</span><span>chance de título</span></h2>
         <div className="sim-copas-lista">
           {ids.map((id) => {
-            const c = estado.copas[id], como = comoEntra(id, c.part, k), chance = estado.previsaoCopas?.[id]?.[k], def = defCopa(id);
+            const c = estado.copas[id], chance = estado.previsaoCopas?.[id]?.[k], def = defCopa(id);
+            // Intercontinental de ano fechado: quem joga a Libertadores desta temporada entra se for campeão dela
+            const como = comoEntra(id, c.part, k) || (id === "INT" && c.part.libNaTemporada && estado.copas.LIB && participantesDe("LIB", estado.copas.LIB.part).includes(k) ? "se for campeão da Libertadores" : null);
             return (
               <details className="card sim-copa" key={id} id={"copa-" + id}>
                 <summary>
@@ -548,7 +559,7 @@ function CopasAntes({ estado, k, refazer }) {
                       <span className="sim-rot">{titulo}{lista.length ? ` · ${lista.length}` : ""}</span>
                       <div className="sim-faixa-clubes">
                         {lista.map((x) => (
-                          <span key={x} className={"sim-faixa-clube" + (x === k ? " meu" : "")}>
+                          <span key={x} className={"sim-faixa-clube" + (x === k ? " meu" : "")} title={c.part.motivo?.[x]}>
                             <Escudo k={x} z={18} /><span className="sim-nome">{nomeClube(x)}</span>
                             <span className={"sim-selo " + (c.part.selo?.[x] === "real" ? "sim-selo-conf" : c.part.selo?.[x] === "escolhido" ? "sim-selo-escolhido" : "sim-selo-proj")}>{c.part.selo?.[x] || "projeção"}</span>
                           </span>

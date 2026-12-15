@@ -34,9 +34,11 @@ import { compatibilidade } from "../compatibilidade.js";
 import { misturar, novaSemente, rngDe } from "./aleatorio.js";
 import { jogarPartida, sortearPlacar } from "./motor.js";
 import { escalarClube, escalarPlano, forcaRapida, idsDoPlano } from "./escalar.js";
+import { ovrDe } from "./motor.js";
+import { elencoAtual } from "../elenco.js";
 import { comporLiga, contextoProjecao, ligaNaTemporada, movimentos, pares, projecaoAtual, resolverPendencias, rotuloLiga, zonasDaLiga } from "./composicao.js";
 import { classificacao, confronto, esqueletoDe, fecharRodada, garantirRodada, tabelaDe, tabelasDoSplit, titulos } from "./formatos.js";
-import { campeaoCopa, classificarCopas, copasDaLiga, defCopa, esqueletoCopa, fecharRodadaCopa, garantirRodadaCopa, ligasComCopa, nomeCopa, participantesDe, posicoesCopa, resolverFinais } from "./copas.js";
+import { campeaoCopa, classificarCopas, classificarIntercontinental, classificarMundial, copasDaLiga, defCopa, mundiaisDaTemporada, esqueletoCopa, fecharRodadaCopa, garantirRodadaCopa, ligasComCopa, nomeCopa, participantesDe, posicoesCopa, resolverFinais } from "./copas.js";
 import { elencoDepois, janelaDaTemporada, proibidosDoPlano } from "./mercadoIA.js";
 import { narrarJogo, narrarPenaltis } from "./narracao.js";
 import { disputarPenaltis, ladoDosPenaltis } from "./penaltis.js";
@@ -102,7 +104,7 @@ export function prepararTemporada(plano, semente, escolhas = {}, substitui = nul
   // Tabela real de hoje da liga do clube e como ela termina (a mesma projeção usada nas vagas de acesso/rebaixamento)
   const proj = projecaoAtual(L0, semente, ctx);
   const atual = proj ? { lg: L0, linhas: proj.map((l) => [l.k, l.pts, l.j]) } : null;
-  const cop = prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais);
+  const cop = prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais, plano);
   return { liga: lg, composicao, pendenciasResolvidas: resolvidas, avisos, atual, ...cop };
 }
 
@@ -123,14 +125,33 @@ function prepararTemporadaCarreira(plano, car) {
   // Vagas pela temporada anterior da carreira: todas "reais"
   for (const p of Object.values(part)) if (p.selo) for (const x of Object.keys(p.selo)) p.selo[x] = "real";
   const copas = Object.fromEntries(Object.entries(part).map(([id, p]) => [id, { part: p, agenda: [], chaves: {}, grupos: {}, resultados: [] }]));
+  adicionarMundiais(copas, plano, lg, ids, car.campeoes || {}, misturar(car.id, "mundiais"));
   return { liga: lg, composicao, pendenciasResolvidas: {}, avisos: [], atual: null, copas, finais: {} };
+}
+
+// Mundiais da temporada (copas.js, mundiaisDaTemporada): a Copa Intercontinental (todo ano) e, no ano dela, a Copa do
+// Mundo de Clubes. Os representantes vêm dos campeões reais, dos guardados pela carreira (campeoes) ou de uma projeção
+// (semente). A força do seu clube na projeção é a do plano (média dos 11 maiores overalls do elenco planejado).
+// Fora da carreira, a projeção usa a semente da temporada; na carreira (1ª temporada), a da carreira
+function adicionarMundiaisDoPlano(copas, plano, lg, ids, semente) {
+  const car = carreiraDoContexto(), daCarreira = car && plano.carreira === car.id;
+  adicionarMundiais(copas, plano, lg, ids, daCarreira ? car.campeoes || {} : {}, daCarreira ? misturar(car.id, "mundiais") : semente);
+}
+function adicionarMundiais(copas, plano, lg, ids, campeoes, semente) {
+  const m = mundiaisDaTemporada(lg);
+  const meu = elencoAtual(plano).filter(Boolean).map((p) => ovrDe(p)).sort((a, b) => b - a).slice(0, 11);
+  const fMeu = meu.length ? meu.reduce((s, x) => s + x, 0) / meu.length : forcaRapida(plano.club);
+  const forca = (k) => (k === plano.club ? fMeu : forcaRapida(k));
+  const nova = (part) => ({ part, agenda: [], chaves: {}, grupos: {}, resultados: [] });
+  if (m.MUN) copas.MUN = nova(classificarMundial({ ano: m.MUN, cal: m.cal, campeoes, semente, forca }));
+  if (m.INT) copas.INT = nova(classificarIntercontinental({ ano: m.INT, cal: m.cal, libNaTemporada: ids.includes("LIB") && m.cal, campeoes, semente, forca }));
 }
 
 // Copas da liga do clube (copas.json, "por_liga"): finais pendentes de 2026, composição das ligas envolvidas
 // (para saber quem caiu e quem joga as copas nacionais) e a classificação de cada copa.
-function prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais) {
+function prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais, plano) {
   const ids = copasDaLiga(lg);
-  if (!ids.length) return { copas: {}, finais: {} };
+  if (!ids.length) { const copas = {}; adicionarMundiaisDoPlano(copas, plano, lg, ids, semente); return { copas, finais: {} }; }
   const ligas = new Set();
   for (const id of ids) {
     const def = defCopa(id);
@@ -148,6 +169,7 @@ function prepararCopas(lg, composicao, semente, escolhas, ctx, escolhasFinais) {
     finais,
   });
   const copas = Object.fromEntries(Object.entries(part).map(([id, p]) => [id, { part: p, agenda: [], chaves: {}, grupos: {}, resultados: [] }]));
+  adicionarMundiaisDoPlano(copas, plano, lg, ids, semente);
   return { copas, finais };
 }
 

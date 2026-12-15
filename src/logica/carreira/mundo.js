@@ -14,6 +14,7 @@
 import { D } from "../dados.js";
 import { misturar } from "../simulacao/aleatorio.js";
 import { norm } from "../formato.js";
+import { proximoMundial } from "../simulacao/copas.js";
 
 // Número entre 0 e 1, sempre o mesmo para os mesmos argumentos. O "embaralhamento final" (fmix32, do MurmurHash3)
 // garante que ids quase iguais ("T42-3" e "T42-4") deem números bem diferentes (o misturar sozinho daria quase iguais).
@@ -21,19 +22,26 @@ const fmix = (h) => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13
 export const h01 = (...x) => fmix(misturar(...x)) / 4294967296;
 
 // ---------- Evolução ----------
-// Variação média do overall numa temporada, pela idade no começo dela
-const BASE_IDADE = (a) => (a <= 18 ? 3.4 : a === 19 ? 3 : a === 20 ? 2.5 : a === 21 ? 2 : a === 22 ? 1.4 : a === 23 ? 0.9 : a === 24 ? 0.5 : a === 25 ? 0.2
-  : a <= 27 ? 0 : a === 28 ? -0.3 : a === 29 ? -0.6 : a === 30 ? -1 : a === 31 ? -1.4 : a === 32 ? -1.9 : a === 33 ? -2.4 : a === 34 ? -3 : -3.6);
+// Variação média do overall numa temporada, pela idade no começo dela (recalibrada em 14/12/2026).
+// O auge vai até os 28–29 anos: dos 26 aos 28 a média ainda sobe um pouco (antes os de 27 caíam tanto quanto subiam e
+// os de 28 já caíam mais do que subiam); a queda começa aos 30 e acelera depois dos 32.
+// Os números seguem a curva de idade dos dados reais (overall médio por idade: 55,6 aos 18, 63,3 aos 26, estável até
+// ~32): antes os jovens ganhavam ~14 pontos dos 18 aos 26 (+ potencial) e o topo do mundo inflava a cada temporada
+// (os jogadores 85+ iam de 97 para ~450 em 10 temporadas). Conferir com testes/carreira.test.js ("mundo estável").
+const BASE_IDADE = (a) => (a <= 17 ? 1.8 : a === 18 ? 1.7 : a === 19 ? 1.6 : a === 20 ? 1.5 : a === 21 ? 1.3 : a === 22 ? 1.1
+  : a === 23 ? 0.9 : a === 24 ? 0.75 : a === 25 ? 0.6 : a === 26 ? 0.5 : a === 27 ? 0.4 : a === 28 ? 0.3 : a === 29 ? 0.1
+  : a === 30 ? -0.25 : a === 31 ? -0.65 : a === 32 ? -1.1 : a === 33 ? -1.7 : a === 34 ? -2.3 : -3);
 // Potencial de cada jogador (−1 a +1), fixo: decide se o jovem vira craque ou estaciona
 export const potencial = (id) => h01("pot", id) * 2 - 1;
 export const OVR_MIN = 40, OVR_MAX = 94;
+// Quanto mais alto o overall, mais difícil subir (senão o topo do mundo inflaria a cada temporada): fator da subida
+const FREIO_TOPO = (o) => (o >= 90 ? 0.15 : o >= 87 ? 0.25 : o >= 84 ? 0.4 : o >= 80 ? 0.55 : o >= 76 ? 0.7 : o >= 72 ? 0.85 : 1);
 
 // Quanto o overall muda na passagem da temporada t para t+1 (idade a no começo da temporada t, overall o)
 export function deltaOvr(id, t, a, o) {
   let b = BASE_IDADE(a);
-  if (a <= 24) b += potencial(id) * 1.6;
-  if (a <= 22 && o < 60) b += 0.5;
-  if (b > 0 && o >= 90) b *= 0.25; else if (b > 0 && o >= 85) b *= 0.5;
+  if (a <= 24) b += potencial(id) * 1.1;
+  if (b > 0) b *= FREIO_TOPO(o);
   const ruido = (h01("evo", id, t) - 0.5) * 2.4;
   return Math.round(b + ruido);
 }
@@ -163,6 +171,9 @@ export function aplicarMundo(car) {
   for (const l of D.LEAGUES) l.plan = l.cal ? String(2027 + anos) : `${27 + anos}/${28 + anos}`;
   for (const [k, r] of ORIGINAL.rotulos) if (D.FORMATOS?.[k] && r) D.FORMATOS[k].rotulo = deslocarAnos(r, anos);
   for (const [k, nome] of ORIGINAL.copas) if (D.COPAS?.copas?.[k]) D.COPAS.copas[k].nome = deslocarAnos(nome, anos);
+  // Copa do Mundo de Clubes: o ano da próxima edição (2029, 2033...), contado pelo fim da temporada da liga da carreira
+  const mun = D.COPAS?.copas?.MUN;
+  if (mun?.nome_base) mun.nome = `${mun.nome_base} ${proximoMundial(2027 + anos + (D.LG[car.liga]?.cal ? 0 : 1))}`;
   D.ANO = anos;
   // Empréstimos reais: acabaram na 1ª temporada
   D.EMP = {};
