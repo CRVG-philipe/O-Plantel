@@ -94,6 +94,7 @@ Foi inspirado no reconstruindo.thefenomeno.com, mas **não deve copiá-lo**. O f
     - Ainda em 24/11/2026, mais 114 (total 228):
       - 4 pedidos diretos (Gregore 77, Andrés Gómez 78, Santiago Sosa 78, Pablo Solari 77) e 16 exemplos do Philipe de clubes médios (Quiñones 83, Barış Alper Yılmaz 82, Yunus Akgün 82, Sané 81, Torreira 79, Gündoğan 76, Isco 79, Lo Celso 78, Zendejas 79, Pio Esposito 82...);
       - 94 identificados pelo mesmo padrão: nomes conhecidos, quase sempre veteranos, em clubes médios da Europa (Turquia, Grécia, Holanda, Portugal, clubes médios da Espanha, Itália, Alemanha e França) e de outros continentes (Arábia Saudita, Catar, MLS, México, Argentina), +2 a +5 (ex.: Asensio 81, Škriniar 80, Kanté 79, Lukaku 78, Trossard 82, Vlahović 82, Theo Hernández 84, Milinković-Savić 83, Cristiano Ronaldo 83, Bounou 80, Verratti 80, Lewandowski 81, Luis Suárez 78, Iago Aspas 77, De Gea 78).
+    - Em 17/12/2026, mais 3 (total 231): Charly Alcaraz (Everton) 74→78, Nino (Zenit) 77→79 e Luiz Henrique (Zenit) 80→83.
     - **Editar à mão.** Quando um jogador tem ajuste, o número substitui o do `overall.json`; os atributos continuam os mesmos.
     - O ajuste vale em tudo: selo, ficha, força do time, ordem "Overall", "Escalar por overall" e recomendação (todos leem `p.ovr`).
     - Vale por cima do balanceamento. Nenhum script mexe nesse arquivo: ele **não é apagado** quando o `balancear.py` (ou o `overall.py`) roda. Para corrigir alguém, acrescente a linha nele: não precisa rodar nada.
@@ -170,6 +171,7 @@ React 19 + Vite 6, em JavaScript (sem TypeScript).
   - Cada liga: `{k, n, pais, nat, season, div}`. `nat` = nacionalidade como aparece nos jogadores (para contar estrangeiros). `season` "2026" = ano fechado (planeja "2027"); "26/27" = planeja "27/28".
   - Cada clube: `{k, lg, n, coach, c, c2, hd, p:[...]}`. `hd` = ID do time no Sofascore se `public/img/teams/<hd>.webp` existe, senão 0 (aí o site mostra "+" no lugar do escudo).
   - Cada jogador: `[número, nome, posição, nascimento, fim_contrato "AAAA-MM", valor_em_€mi, nacionalidade, índice_foto, stats, hd]`. `hd` = ID do jogador no Sofascore se `public/img/players/<hd>.webp` existe, senão 0.
+  - **Nascimento errado** (17/12/2026): ~100 jogadores (quase todos de VEN, COL2, RSA, MAR, NOR, CAN, USL e CHN) vieram do Transfermarkt com a data de entrada no clube no lugar do nascimento (ex.: "2026-07-01") ou sem data, o que dava 0 a 4 anos (e, na carreira, crianças de 10 anos). O `dados.js` dá a eles uma idade estimada de 18 a 21 anos, fixa por jogador (`p.aEst`); o `nasc` original continua, porque é a chave dos outros arquivos. Não há data real nos dados brutos. Teste em `carreira.test.js`.
   - `stats` = `[jogos, gols, assistências, nota]` (temporada atual, todas as competições de clube) ou `null`.
   - Posições: GOL ZAG LD LE VOL MC MEI MD ME PD PE SA CA.
 - `public/img/p_<LIGA>.webp`: sprite de fotos (32 colunas, células de 48px). `índice_foto` aponta para a célula; -1 = sem foto.

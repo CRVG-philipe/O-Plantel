@@ -156,3 +156,17 @@ test("mundo estável: em 10 temporadas o overall médio e o número de craques f
   expect(depois.bons).toBeLessThan(antes.bons * 1.6);
 });
 
+
+test("idades: data de nascimento errada vira idade estimada (nunca um jogador de 0 a 4 anos), também ao longo da carreira", () => {
+  // Samuel Tochukwu (Noruega) veio do Transfermarkt com "2026-09-01" (data de entrada no clube) como nascimento
+  const p = D.ALL.find((x) => x.n === "Samuel Tochukwu");
+  expect(p.nasc).toBe("2026-09-01");
+  expect(p.aEst).toBe(true);
+  expect(p.a).toBeGreaterThanOrEqual(18);
+  expect(p.a).toBeLessThanOrEqual(21);
+  expect(D.ALL.filter((x) => !(x.a >= 15))).toEqual([]);
+  // Na carreira, todos só envelhecem: nada abaixo de 15 anos na 6ª temporada
+  const { car } = novaCarreira({ club: porNome("BRA", "Flamengo"), tecnico: "x" });
+  sincronizarMundo({ ...car, temporada: 6 });
+  expect(D.ALL.filter((x) => !(x.a >= 15)).map((x) => x.n + " " + x.a)).toEqual([]);
+});

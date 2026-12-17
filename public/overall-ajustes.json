@@ -233,7 +233,8 @@
   "Teun Koopmeiners|1998-02-28": 80
  },
  "T48": {
-  "Jordan Pickford|1994-03-07": 83
+  "Jordan Pickford|1994-03-07": 83,
+  "Charly Alcaraz|2002-11-30": 78
  },
  "T3006": {
   "Anatoliy Trubin|2001-08-01": 82,
@@ -408,5 +409,9 @@
  "T2352": {
   "Callum McGregor|1993-06-14": 73,
   "Kieran Tierney|1997-06-05": 75
+ },
+ "T2321": {
+  "Nino|1997-04-10": 79,
+  "Luiz Henrique|2001-01-02": 83
  }
 }

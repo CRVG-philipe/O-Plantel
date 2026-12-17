@@ -210,6 +210,13 @@ function montarEmprestimos(E) {
   if (duplicados.size) D.ALL = D.ALL.filter((p) => !duplicados.has(p.id));
 }
 
+// Número fixo (0 a 2³²) a partir de um texto, para sorteios que não mudam entre aberturas do site
+function hashTexto(t) {
+  let h = 2166136261;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
 export async function carregarDados() {
   const [DATA, APELIDOS, ESTIMADOS, EMPRESTIMOS, OVERALL, AJUSTES, ESTRANGEIROS, ACESSO, ZONAS, ATUAL, FORMATOS, COPAS, NACS, RIVAIS] = await Promise.all([fetch("data.json").then((r) => r.json()),
     carregarApelidos(), carregarEstimados(), carregarEmprestimos(), carregarOverall(), carregarAjustesOverall(), carregarRegrasEstrangeiros(),
@@ -241,10 +248,15 @@ export async function carregarDados() {
       const b = new Date(dob);
       let a = ref.getFullYear() - b.getFullYear();
       if (new Date(ref.getFullYear(), b.getMonth(), b.getDate()) > ref) a--;
-      if (!dob) a = 0;
+      // Data de nascimento errada ou vazia: ~100 jogadores vieram do Transfermarkt com a data de entrada no clube
+      // (ex.: "2026-07-01") no lugar do nascimento, o que dava 0 a 4 anos. Para eles, uma idade estimada de 18 a 21
+      // anos (fixa por jogador), marcada com "aEst". O "nasc" original continua, porque é a chave dos outros arquivos.
+      let aEst = false;
+      if (!dob || !(a >= 15)) { a = 18 + (hashTexto(c.k + "|" + n) % 4); aEst = true; }
       // Valor: o real do Transfermarkt sempre tem prioridade; sem ele (0), o estimado, marcado com "vEst"
       const est = v > 0 ? undefined : ESTIMADOS?.[c.k]?.[n + "|" + dob];
       const p = { id: c.k + "-" + i, num, n, nn: norm(n), nasc: dob, pos, ctr, v: est > 0 ? est : v, vEst: est > 0, nat, a, st, sp, hd, lg: c.lg, club: c.k, end26: !!ctr && ctr <= lim };
+      if (aEst) p.aEst = true;
       // Overall e atributos ({ tipo: "L"|"G", v: [5 números] } ou null). O 2º campo do overall.json não é usado.
       const o = OVERALL?.[c.k]?.[n + "|" + dob];
       if (o) { p.ovr = o[0]; p.atr = o[2] || null; }
