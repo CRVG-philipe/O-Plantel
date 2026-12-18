@@ -7,13 +7,13 @@ import { D } from "../logica/dados.js";
 import { ctrTxt } from "../logica/formato.js";
 import { ORDER, corDoSetor } from "../logica/constantes.js";
 import { POR_PAGINA, ORDENS_LISTA, contarFiltrosLista, filtrarLista } from "../logica/lista.js";
-import { Avatar, Bandeiras, MiniStats, Ovr, Pos, Valor } from "./Jogador.jsx";
+import { Avatar, Bandeiras, MiniStats, Ovr, Pos, SeloBase, Valor } from "./Jogador.jsx";
 import { Rolavel } from "./Mercado.jsx";
 
 export default function ListaJogadores({ app }) {
   const F = app.lista;
   const muda = (campos) => app.setLista({ ...F, ...campos, pag: campos.pag ?? 1 });
-  const todos = useMemo(() => filtrarLista(F), [F.q, F.pais, F.liga, F.clube, F.pos.join(), F.idade.join(), F.valor.join(), F.ovr.join(), F.nat, F.fim, F.emp, F.ordem]); // eslint-disable-line
+  const todos = useMemo(() => filtrarLista(F), [F.q, F.pais, F.liga, F.clube, F.pos.join(), F.idade.join(), F.valor.join(), F.ovr.join(), F.nat, F.fim, F.emp, F.base, F.ordem, app.baseOk]); // eslint-disable-line
   const paginas = Math.max(1, Math.ceil(todos.length / POR_PAGINA));
   const pag = Math.min(F.pag, paginas);
   const pagina = todos.slice((pag - 1) * POR_PAGINA, pag * POR_PAGINA);
@@ -29,7 +29,7 @@ export default function ListaJogadores({ app }) {
     <section className="panel on" id="p-lista">
       <div className="lista-cab" ref={topo}>
         <h1>Lista de jogadores</h1>
-        <p className="hint">{D.ALL.length.toLocaleString("pt-BR")} jogadores de {D.LEAGUES.length} ligas. Toque em um para ver a ficha.</p>
+        <p className="hint">{D.ALL.length.toLocaleString("pt-BR")} jogadores de {D.LEAGUES.length} ligas{D.BASE ? ` e ${D.BASE.todos.length.toLocaleString("pt-BR")} da base (sub-20)` : ""}. Toque em um para ver a ficha.</p>
       </div>
       <div className="search">
         <label className="inp">
@@ -61,7 +61,7 @@ export default function ListaJogadores({ app }) {
               <button className="row" key={p.id} onClick={() => app.abrirPainel("ficha", { id: p.id })}>
                 <Avatar p={p} z={46} clube={p.club} /><Ovr p={p} />
                 <div className="mid">
-                  <div className="nm">{p.n}<Bandeiras p={p} /></div>
+                  <div className="nm">{p.n}<Bandeiras p={p} />{p.sub20 && <SeloBase />}</div>
                   <div className="sub meta"><Pos pos={p.pos} />{p.a} anos<span className="pt"></span>{D.CL[p.club].n}
                     {p.end26 && <><span className="pt"></span><span className="w">contrato até {ctrTxt(p.ctr)}</span></>}
                     {p.emp && <><span className="pt"></span><span className="w">emprestado</span></>}

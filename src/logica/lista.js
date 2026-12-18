@@ -5,12 +5,14 @@ import { PAISES, VALOR_MAX } from "./constantes.js";
 import { norm } from "./formato.js";
 import { nacionalidadesDe } from "./nacionalidades.js";
 import { nomesPorApelido } from "./mercado.js";
+import { todosDaBase } from "./base.js";
 
 export const POR_PAGINA = 50;
 export { VALOR_MAX }; // € mi: o teto da faixa de valor ("200" = sem teto), definido em constantes.js
 
 // Filtros padrão. pos = lista de posições (vazia = todas); faixas = [mínimo, máximo]
-export const LISTA_PADRAO = { q: "", pais: "", liga: "", clube: "", pos: [], idade: [0, 100], valor: [0, VALOR_MAX], ovr: [0, 100], nat: "", fim: false, emp: false, ordem: "o", pag: 1 };
+// base = "Incluir jogadores da base (sub-20)", ligado por padrão (na URL, "base=0" quando desligado)
+export const LISTA_PADRAO = { q: "", pais: "", liga: "", clube: "", pos: [], idade: [0, 100], valor: [0, VALOR_MAX], ovr: [0, 100], nat: "", fim: false, emp: false, base: true, ordem: "o", pag: 1 };
 
 // Ordens: [rótulo, comparação]. Empate: maior overall, depois maior valor.
 const st = (p, i) => (p.st ? p.st[i] : -1);
@@ -31,7 +33,7 @@ const naFaixa = (x, f, lo, hi) => !faixaLigada(f, lo, hi) || (x != null && x >= 
 
 // Quantos filtros estão ligados (o número do botão "Filtros"; a busca e as posições ficam à vista e não contam)
 export function contarFiltrosLista(F) {
-  return (F.pais ? 1 : 0) + (F.liga ? 1 : 0) + (F.clube ? 1 : 0) + (F.nat ? 1 : 0) + (F.fim ? 1 : 0) + (F.emp ? 1 : 0) +
+  return (F.pais ? 1 : 0) + (F.liga ? 1 : 0) + (F.clube ? 1 : 0) + (F.nat ? 1 : 0) + (F.fim ? 1 : 0) + (F.emp ? 1 : 0) + (F.base === false ? 1 : 0) +
     (faixaLigada(F.idade, 0, 100) ? 1 : 0) + (faixaLigada(F.valor, 0, VALOR_MAX) ? 1 : 0) + (faixaLigada(F.ovr, 0, 100) ? 1 : 0);
 }
 
@@ -40,7 +42,7 @@ export function filtrarLista(F) {
   const q = norm((F.q || "").trim()), porApelido = nomesPorApelido(q);
   const ligasDoPais = F.pais ? PAISES.find((P) => P.sigla === F.pais)?.ligas || [] : null;
   const pos = new Set(F.pos || []);
-  const l = D.ALL.filter((p) =>
+  const l = (F.base !== false ? D.ALL.concat(todosDaBase()) : D.ALL).filter((p) =>
     (!ligasDoPais || ligasDoPais.includes(p.lg)) &&
     (!F.liga || p.lg === F.liga) &&
     (!F.clube || p.club === F.clube) &&
@@ -62,7 +64,7 @@ export function filtrarLista(F) {
 export function nacionalidadesDaLista(F) {
   const ligasDoPais = F.pais ? PAISES.find((P) => P.sigla === F.pais)?.ligas || [] : null;
   const conta = new Map();
-  for (const p of D.ALL) {
+  for (const p of F.base !== false ? D.ALL.concat(todosDaBase()) : D.ALL) {
     if ((ligasDoPais && !ligasDoPais.includes(p.lg)) || (F.liga && p.lg !== F.liga) || (F.clube && p.club !== F.clube)) continue;
     for (const n of nacionalidadesDe(p)) conta.set(n, (conta.get(n) || 0) + 1);
   }
@@ -70,9 +72,9 @@ export function nacionalidadesDaLista(F) {
 }
 
 // ---------- Endereço (URL) ----------
-// Nomes curtos na URL: ?q=&pais=&liga=&clube=&pos=CA,SA&idade=18-23&valor=0-10&ovr=70-80&nat=&fim=1&emp=1&ordem=v&p=2
+// Nomes curtos na URL: ?q=&pais=&liga=&clube=&pos=CA,SA&idade=18-23&valor=0-10&ovr=70-80&nat=&fim=1&emp=1&base=0&ordem=v&p=2
 // "jogadores" sozinho (?jogadores) abre a lista sem filtros.
-const CHAVES_URL = ["jogadores", "q", "pais", "liga", "clube", "pos", "idade", "valor", "ovr", "nat", "fim", "emp", "ordem", "p"];
+const CHAVES_URL = ["jogadores", "q", "pais", "liga", "clube", "pos", "idade", "valor", "ovr", "nat", "fim", "emp", "base", "ordem", "p"];
 export const urlTemLista = (search) => { const u = new URLSearchParams(search); return CHAVES_URL.some((k) => u.has(k)); };
 
 const lerFaixa = (txt, lo, hi) => {
@@ -95,6 +97,7 @@ export function lerFiltrosDaUrl(search) {
   F.nat = u.get("nat") || "";
   F.fim = u.get("fim") === "1";
   F.emp = u.get("emp") === "1";
+  F.base = u.get("base") !== "0";
   F.ordem = ORDENS_LISTA[u.get("ordem")] ? u.get("ordem") : "o";
   F.pag = Math.max(1, parseInt(u.get("p"), 10) || 1);
   return F;
@@ -112,6 +115,7 @@ export function urlDosFiltros(F) {
   if (F.nat) u.set("nat", F.nat);
   if (F.fim) u.set("fim", "1");
   if (F.emp) u.set("emp", "1");
+  if (F.base === false) u.set("base", "0");
   if (F.ordem !== "o") u.set("ordem", F.ordem);
   if (F.pag > 1) u.set("p", String(F.pag));
   const s = u.toString().replace(/%2C/g, ",");

@@ -35,7 +35,7 @@ export default function CarreiraPagina({ app, pagina }) {
   const car = app.carreira, plano = app.plano, k = car.club, c = D.CL[k];
   const ano = anoDaTemporada(car.liga, car.temporada);
   const sit = situacaoDaTemporada(car.id);
-  const trofeus = salaDeTrofeus(car), lendas = idolos(car), base = (car.base || []).filter((b) => b.club === k && D.BYID[b.id] && D.BYID[b.id].club === k);
+  const trofeus = salaDeTrofeus(car), lendas = idolos(car), base = (car.base || []).filter((b) => b.club === k && !b.comprado && D.BYID[b.id] && D.BYID[b.id].club === k);
   const caixa = plano ? plano.budget : car.caixa;
 
   return (

@@ -12,6 +12,7 @@ import { EstrangeirosNoElenco } from "./Estrangeiros.jsx";
 import { fmtForca } from "./Time.jsx";
 import { IconeCompartilhar } from "./paineis/PainelCompartilhar.jsx";
 import { IconeBola, IconeComparar } from "./Pagina.jsx";
+import { promovidos } from "../logica/base.js";
 
 const ROTULO_SAIDA = { vende: "venda", empresta: "empréstimo", libera: "liberado" };
 
@@ -152,6 +153,7 @@ export default function Resumo({ app }) {
       </div>
 
       {/* Empréstimos: só aparecem as listas que têm alguém */}
+      <ListaEmprestimo id="sobem-base" titulo="Sobem da base" lista={promovidos(plano).map((p) => ({ p }))} valor={() => "sem custo"} />
       <ListaEmprestimo id="voltam" titulo="Voltam de empréstimo" lista={vt} valor={({ p }) => "volta"} />
       <ListaEmprestimo id="devolvidos" titulo="Devolvidos" lista={dv} valor={({ p }) => "ao " + p.emp.de.n} />
       <ListaEmprestimo id="comprados" titulo="Comprados (estavam emprestados)" lista={cp} valor={({ x }) => dinheiro(+x.fee || 0)} />

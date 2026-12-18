@@ -5,11 +5,12 @@ import { norm } from "./formato.js";
 import { nacionalidadesDe } from "./nacionalidades.js";
 import { ehEstrangeiro } from "./estrangeiros.js";
 import { calcularDinheiro, precoDeCompra } from "./dinheiro.js";
+import { todosDaBase } from "./base.js";
 
 // Quantos filtros estão ligados (o número que aparece no botão "Filtros")
 export function contarFiltros(F) {
   return (F.lg ? 1 : 0) + (F.club ? 1 : 0) + (F.nat ? 1 : 0) + (faixaLigada(F.idade) ? 1 : 0) + (faixaLigada(F.ovr) ? 1 : 0) + (faixaLigada(F.valor, 0, VALOR_MAX) ? 1 : 0) +
-    (F.fit ? 1 : 0) + (F.free ? 1 : 0) + (F.semEst ? 1 : 0) + (F.sort !== FILTROS_PADRAO.sort ? 1 : 0);
+    (F.fit ? 1 : 0) + (F.free ? 1 : 0) + (F.semEst ? 1 : 0) + (F.base ? 1 : 0) + (F.sort !== FILTROS_PADRAO.sort ? 1 : 0);
 }
 
 // Faixa [mínimo, máximo] diferente de lo–hi (0–100 na idade e no overall) = filtro ligado
@@ -24,9 +25,9 @@ const deFora = (p, plano) => p.club !== plano.club && p.emp?.de.k !== plano.club
 
 // Nacionalidades para o filtro: as de quem está no Mercado (só na liga/clube escolhidos, se houver),
 // em ordem alfabética, com quantos jogadores tem cada uma: [["Alemanha", 746], ...]
-export function nacionalidadesDoMercado(plano, lg, club) {
+export function nacionalidadesDoMercado(plano, lg, club, comBase = false) {
   const conta = new Map();
-  for (const p of D.ALL) {
+  for (const p of comBase ? D.ALL.concat(todosDaBase()) : D.ALL) {
     if (!p.nat || !deFora(p, plano) || (lg && p.lg !== lg) || (club && p.club !== club)) continue;
     for (const n of nacionalidadesDe(p)) conta.set(n, (conta.get(n) || 0) + 1); // dupla nacionalidade conta nos dois
   }
@@ -59,11 +60,12 @@ const ORDENAR = {
 
 // Jogadores de outros clubes que passam na busca, no botão de posição e nos filtros.
 // A busca olha o nome, o clube e os apelidos; quem bate pelo apelido vem no topo.
+// F.base ("Incluir jogadores da base", desligado por padrão): junta os jogadores da base (sub-20) dos outros clubes.
 export function buscarJogadores(plano, busca, chip, F, notas) {
   const q = norm(busca.trim()), ps = CHIPS[chip][1], caixa = calcularDinheiro(plano).caixa;
   const jaVem = new Set(plano.ins.map((m) => m.id));
   const porApelido = nomesPorApelido(q), ligaDoPlano = D.CL[plano.club].lg;
-  const l = D.ALL.filter((p) =>
+  const l = (F.base ? D.ALL.concat(todosDaBase()) : D.ALL).filter((p) =>
     deFora(p, plano) && !jaVem.has(p.id) &&
     (!ps || ps.includes(p.pos)) &&
     (!F.lg || p.lg === F.lg) &&

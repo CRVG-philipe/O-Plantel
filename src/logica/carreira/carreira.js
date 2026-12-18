@@ -35,6 +35,7 @@ import { CONFEDS, campanhaCopa, campeaoCopa, copasDaLiga, defCopa, nomeCopa, par
 import { valorDoElenco } from "../simulacao/mercadoIA.js";
 import { esqCopa, nomeClube, tabelaAtual, timeDe, titulosDe } from "../simulacao/temporada.js";
 import { formatoDa } from "../simulacao/formatos.js";
+import { baseDoClube, IDADE_MAX_BASE } from "../base.js";
 import { dadosOriginais, nomeDaBase, potencial, sincronizarMundo, trajetoria, valorDoJovem } from "./mundo.js";
 
 // Número entre 0 e 1, sempre o mesmo para os mesmos argumentos. O "embaralhamento final" (fmix32, do MurmurHash3)
@@ -218,7 +219,8 @@ const limite = (lg, t) => (D.LG[lg]?.cal ? `${2025 + t}-12` : `${2026 + t}-06`);
 function ovrNa(car, p, n, bonusExtra = 0) {
   const b = car.base.find((x) => x.id === p.id);
   if (b) return trajetoria(b.id, b.ovr, b.v, b.a, n, (car.bonus[b.id] || 0) + bonusExtra, b.t0);
-  const o = dadosOriginais()?.jog.get(p.id) || p;
+  // Jogador da base (sub-20): parte dos números reais dele (o objeto já está envelhecido no mundo da carreira)
+  const o = dadosOriginais()?.jog.get(p.id) || p.orig || p;
   return trajetoria(p.id, o.ovr, o.v, o.a, n, (car.bonus[p.id] || 0) + bonusExtra);
 }
 
@@ -362,6 +364,9 @@ export function prepararVirada(car, estado, plano) {
 
   // Promessas da base (3), nas posições em que o elenco tem menos gente
   const base = gerarBase(car, t, fica, proxLg);
+  // Jogadores da base (sub-20) do clube que não subiram e completam 21 anos: saem da base no começo da próxima temporada
+  const subiram = new Set(plano.base || []);
+  const saemDaBase = baseDoClube(k).filter((p) => !subiram.has(p.chave) && p.a + 1 > IDADE_MAX_BASE).map((p) => ({ id: p.id, n: p.n, pos: p.pos, a: p.a + 1, ovr: p.ovr }));
 
   // Propostas de emprego
   const fAtual = forcaRapida(k);
@@ -391,14 +396,14 @@ export function prepararVirada(car, estado, plano) {
 
   // Lendas (estatísticas no clube) e notícias
   const lendasDelta = Object.fromEntries(meus.map((x) => [x.id, { n: x.p.n, j: x.j, g: x.g, a: x.a }]));
-  const noticias = montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, destaques, aposentadorias, evolucao, campeoes, caiu, subiu, proximaLiga, estado, base });
+  const noticias = montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, destaques, aposentadorias, evolucao, campeoes, caiu, subiu, proximaLiga, estado, base, saemDaBase });
 
   const orcamentoProximo = Math.round((caixaFinal + fin.saldo) * 10) / 10;
   return {
     t, ano, lg, n, pos, linha, k, titLiga, titCopas, campanhas, campeoesCopas, repsMundiais, caiu, subiu, proximaLiga,
     avaliacao, fin, caixaFinal, orcamentoProximo, destaques, vendas, chegaram: [...chegaram], fica: fica.map((p) => p.id),
     bonusNovo, evolucao, aposentadorias, contratos, base, ofertas, ordens, campeoes, ligasNovas, entraram, sairam, rebaixados,
-    transfIA: m?.transf || [], lendasDelta, noticias,
+    transfIA: m?.transf || [], lendasDelta, noticias, saemDaBase,
   };
 }
 
@@ -421,7 +426,7 @@ function gerarBase(car, t, elenco, lg) {
 }
 
 // ---------- Notícias ----------
-function montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, destaques, aposentadorias, evolucao, campeoes, caiu, subiu, proximaLiga, estado, base }) {
+function montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, destaques, aposentadorias, evolucao, campeoes, caiu, subiu, proximaLiga, estado, base, saemDaBase = [] }) {
   const n = [], c = D.CL[k].n;
   if (titLiga.length) n.push(`🏆 ${c} é campeão: ${titLiga.join(" e ")} ${ano}!`);
   for (const x of titCopas) n.push(`🏆 ${c} conquista a ${x}!`);
@@ -432,6 +437,7 @@ function montarNoticias({ car, k, lg, pos, ano, titLiga, titCopas, avaliacao, de
   if (destaques.artilheiro?.g) n.push(`⚽ ${destaques.artilheiro.p.n} foi o artilheiro do time, com ${destaques.artilheiro.g} gols.`);
   if (destaques.melhor) n.push(`⭐ ${destaques.melhor.p.n} teve a melhor nota do elenco (${destaques.melhor.nota.toFixed(2).replace(".", ",")}).`);
   for (const x of aposentadorias.slice(0, 3)) n.push(`👋 ${x.p.n} anuncia a aposentadoria, aos ${x.idade} anos.`);
+  if (saemDaBase.length) n.push(`🎓 ${saemDaBase.length === 1 ? saemDaBase[0].n + " completou 21 anos e deixa" : saemDaBase.length + " jogadores completaram 21 anos e deixam"} a base do ${c} sem subir para o profissional.`);
   const sobe = [...evolucao].sort((a, b) => b.para - b.de - (a.para - a.de))[0];
   if (sobe && sobe.para - sobe.de >= 3) n.push(`📈 ${sobe.p.n} evoluiu muito: overall ${sobe.de} → ${sobe.para}.`);
   const joia = base.find((b) => b.estrelas === 3);
@@ -494,6 +500,17 @@ export function concluirVirada(car0, previa, escolhas, planoAtual) {
     car.base.push({ id: p.id, n: p.n, nat: p.nat || "", pos: p.pos, a: (p.a || 22) + 1, ovr: null, v: p.v || 0.5, t0: t + 1, club: k, ctr: proxAno(3), criadoPor: true });
   }
   for (const b of previa.base) if (promover.has(b.id)) car.base.push({ ...b, ctr: proxAno(3) });
+  // Jogadores da base (sub-20) que subiram para o profissional (ou que você contratou da base de outro clube): passam a
+  // fazer parte do elenco salvo da carreira. Guardam os números da 1ª temporada (t0 = 1), para envelhecer e evoluir
+  // pela mesma trajetória de quando estavam na base. Se foram vendidos ou não renovaram, o transf leva para o novo clube.
+  const sub20 = new Set([...previa.fica, ...Object.keys(previa.vendas), ...previa.contratos.map((c) => c.p.id)]);
+  for (const id of sub20) {
+    const p = D.BYID[id];
+    if (!p?.sub20 || !p.orig || car.base.some((b) => b.id === id)) continue;
+    car.base.push({ id, n: p.n, nat: p.nat || "", pos: p.pos, a: p.orig.a, ovr: p.orig.ovr, v: p.orig.v, t0: 1, club: k,
+      ctr: car.contratos[id] || p.ctr || proxAno(3), sub20: true, foto: p.fotoBase || null, nasc: p.nasc, num: p.num || "",
+      ...(p.club !== k ? { comprado: true } : {}) });
+  }
   for (const [id, b] of Object.entries(previa.bonusNovo)) car.bonus[id] = (car.bonus[id] || 0) + b;
 
   // Ligas, tabelas e campeões (vagas nas copas da temporada seguinte)

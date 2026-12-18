@@ -106,4 +106,4 @@ export const PAISES = [
 export const FAIXA_TODA = [0, 100];
 export const VALOR_MAX = 200;
 export const FAIXA_VALOR = [0, VALOR_MAX];
-export const FILTROS_PADRAO = { lg: "", club: "", nat: "", idade: FAIXA_TODA, ovr: FAIXA_TODA, valor: FAIXA_VALOR, semEst: false, sort: "rec", fit: true, free: false };
+export const FILTROS_PADRAO = { lg: "", club: "", nat: "", idade: FAIXA_TODA, ovr: FAIXA_TODA, valor: FAIXA_VALOR, semEst: false, sort: "rec", fit: true, free: false, base: false };

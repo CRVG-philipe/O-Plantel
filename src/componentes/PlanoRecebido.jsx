@@ -18,6 +18,7 @@ function rotulo(m) {
   if (m.tipo === "emprestimo") return "empréstimo";
   if (m.tipo === "livre") return "livre";
   if (m.tipo === "volta") return "volta de empréstimo";
+  if (m.tipo === "base") return "da base";
   if (m.tipo === "empresta") return "emprestado";
   if (m.tipo === "libera") return "liberado";
   if (m.tipo === "devolve") return "devolvido";

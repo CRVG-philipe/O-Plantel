@@ -12,7 +12,7 @@ import { escalarSozinho, completarTime } from "./logica/escalacao.js";
 import { usarMoeda } from "./logica/dinheiro.js";
 import { buscarCotacao, lerCotacaoSalva, lerMoeda, salvarMoeda } from "./logica/cotacao.js";
 import { salvarTema, temaAtual } from "./logica/tema.js";
-import { codigoDaUrl, decodificarPlano } from "./logica/compartilhar.js";
+import { codigoDaUrl, decodificarPlano, linkUsaBase } from "./logica/compartilhar.js";
 import Topo from "./componentes/Topo.jsx";
 import EscolhaClube from "./componentes/EscolhaClube.jsx";
 import ListaJogadores from "./componentes/ListaJogadores.jsx";
@@ -26,7 +26,8 @@ import Amistoso from "./componentes/Amistoso.jsx";
 import CarreiraPagina, { PainelExcluirCarreira, PainelNovaCarreira } from "./componentes/Carreira.jsx";
 import Virada from "./componentes/Virada.jsx";
 import { concluirVirada, lerCarreiras, novaCarreira, salvarCarreiras } from "./logica/carreira/carreira.js";
-import { sincronizarMundo } from "./logica/carreira/mundo.js";
+import { aoCarregarBase, sincronizarMundo } from "./logica/carreira/mundo.js";
+import { baseCarregada, carregarBase, daBase } from "./logica/base.js";
 import { apagarSim } from "./logica/simulacao/temporada.js";
 import Simulador, { PainelElencoSim, PainelSimOpcoes, PainelTabelaAtual } from "./componentes/Simulador.jsx";
 import Painel, { Congelado } from "./componentes/Painel.jsx";
@@ -40,6 +41,7 @@ import PainelOrcamento from "./componentes/paineis/PainelOrcamento.jsx";
 import PainelPosicao, { PainelReserva } from "./componentes/paineis/PainelPosicao.jsx";
 import PainelExcluirPlano from "./componentes/paineis/PainelExcluirPlano.jsx";
 import PainelEmprestado from "./componentes/paineis/PainelEmprestado.jsx";
+import PainelBase from "./componentes/paineis/PainelBase.jsx";
 import PainelTime, { PainelExcluirTime } from "./componentes/paineis/PainelTime.jsx";
 import { PainelFicha, PainelFiltrosLista } from "./componentes/paineis/PainelLista.jsx";
 import PainelCompartilhar from "./componentes/paineis/PainelCompartilhar.jsx";
@@ -49,7 +51,7 @@ const ABAS = { elenco: Elenco, mercado: Mercado, time: Time, resumo: Resumo };
 const PAINEIS = { jogador: PainelJogador, compra: PainelCompra, filtros: PainelFiltros, criar: PainelCriar, clube: PainelClube, orcamento: PainelOrcamento, posicao: PainelPosicao, excluirPlano: PainelExcluirPlano, emprestado: PainelEmprestado, reserva: PainelReserva,
   time: PainelTime, excluirTime: PainelExcluirTime, filtrosLista: PainelFiltrosLista, ficha: PainelFicha, simOpcoes: PainelSimOpcoes, simAtual: PainelTabelaAtual, simElenco: PainelElencoSim,
   compartilhar: PainelCompartilhar, escolherTime: PainelEscolherTime, escolherJogador: PainelEscolherJogador,
-  novaCarreira: PainelNovaCarreira, excluirCarreira: PainelExcluirCarreira };
+  novaCarreira: PainelNovaCarreira, excluirCarreira: PainelExcluirCarreira, base: PainelBase };
 
 // Clubes de uma liga em ordem alfabética
 const clubesDa = (lg) => D.CLUBS.filter((c) => c.lg === lg).sort((a, b) => a.n.localeCompare(b.n));
@@ -119,7 +121,17 @@ export default function Plantel() {
   const [filtros, setFiltrosEstado] = useState(() => ({ ...FILTROS_PADRAO, fit: lerFiltroCaixa() }));
   function setFiltros(f) {
     if (f.fit !== filtros.fit) salvarFiltroCaixa(f.fit);
+    if (f.base) pedirBase(); // "Incluir jogadores da base": carrega a base (se ainda não carregou)
     setFiltrosEstado(f);
+  }
+  // Jogadores da base (sub-20): public/base-sub20.json só é carregado quando precisa (aba Base, "Incluir base",
+  // Lista de jogadores, carreira). baseOk: true (carregada), false (ainda não) ou "erro". Ver logica/base.js.
+  const [baseOk, setBaseOk] = useState(baseCarregada);
+  function pedirBase() {
+    if (baseCarregada()) return;
+    carregarBase()
+      .then(() => { aoCarregarBase(); setBaseOk(true); })
+      .catch((e) => { console.warn("Base sub-20 indisponível:", e.message); setBaseOk("erro"); });
   }
   // critério do "Escalar sozinho" ("v" valor de mercado ou "o" overall), guardado em "plantel:escalar"
   const [criterio, setCriterioEstado] = useState(lerCriterioEscalar);
@@ -278,7 +290,31 @@ export default function Plantel() {
   // emprestado a outro clube abre "manter/vender/trazer de volta"; de fora (ou contratado) abre "contratar"
   function abrirJogador(id) {
     if (ehEmprestadoFora(plano, id)) return abrirPainel("emprestado", { id });
+    const p = jogador(plano, id);
+    if (p?.sub20 && p.club === plano.club) return abrirPainel("base", { id }); // da base do próprio clube
     abrirPainel(jogador(plano, id).club !== plano.club ? "compra" : "jogador", { id });
+  }
+
+  // Sobe um jogador da base (sub-20) para o profissional: entra no campo novo "base" do plano, sem custo
+  function subirDaBase(id) {
+    const p = D.BYID[id];
+    if (!p?.sub20 || p.club !== plano.club) return;
+    mudar((P) => { P.base = [...new Set([...(P.base || []), p.chave])]; });
+    fecharPainel();
+    mostrarAviso(p.n + " sobe para o profissional");
+  }
+  // Desfaz: volta para a base (o completarTime tira ele do time e do banco)
+  function voltarParaBase(id) {
+    const p = D.BYID[id];
+    if (!p?.sub20) return;
+    mudar((P) => {
+      P.base = (P.base || []).filter((c) => c !== p.chave);
+      if (!P.base.length) delete P.base;
+      for (const [v, x] of Object.entries(P.xi)) if (x === id) delete P.xi[v];
+      for (const v of Object.keys(P.res || {})) P.res[v] = P.res[v].filter((x) => x !== id);
+    });
+    fecharPainel();
+    mostrarAviso(p.n + " volta para a base");
   }
 
   // ---------- Times criados do zero ----------
@@ -461,6 +497,8 @@ export default function Plantel() {
   }
 
   // ---------- efeitos ----------
+  // Lista de jogadores (que inclui a base por padrão) e carreira: carregam a base
+  useEffect(() => { if ((tela === "lista" && !aberto) || carreira) pedirBase(); }, [tela, aberto, !!carreira]); // eslint-disable-line
   // Ao abrir o site: busca a cotação do dia (se falhar, segue com a salva ou a de reserva)
   useEffect(() => {
     buscarCotacao().then(setCotacao).catch((e) => console.warn("Cotação indisponível:", e.message));
@@ -480,7 +518,14 @@ export default function Plantel() {
 
   // Link de plano colado com o site já aberto (o endereço muda só no "#"): mostra o plano recebido
   useEffect(() => {
-    const mudou = () => { if (codigoDaUrl(window.location.hash)) { fecharPainel(); setRecebido(lerRecebido()); window.scrollTo(0, 0); } };
+    const abrir = () => { fecharPainel(); setRecebido(lerRecebido()); window.scrollTo(0, 0); };
+    const mudou = () => {
+      const cod = codigoDaUrl(window.location.hash);
+      if (!cod) return;
+      // Link com jogadores da base (sub-20): carrega a base antes
+      if (linkUsaBase(cod) && !baseCarregada()) carregarBase().then(() => { aoCarregarBase(); setBaseOk(true); }, () => setBaseOk("erro")).finally(abrir);
+      else abrir();
+    };
     window.addEventListener("hashchange", mudou);
     return () => window.removeEventListener("hashchange", mudou);
   }, []);
@@ -500,6 +545,7 @@ export default function Plantel() {
   // ---------- tela ----------
   // "app" é o pacote de dados e ações que cada componente recebe
   const app = {
+    baseOk, pedirBase, subirDaBase, voltarParaBase, daBase,
     db, plano, planoId: aberto, aba, tela, pais, liga, indice, clubes, busca, chip, limite, filtros, moeda, cotacao, criterio, times, lista,
     setIndice, setBusca, setChip, setLimite, setFiltros, setCriterio, trocarMoeda, tema, alternarTema, setLista,
     criarTime, salvarTime, excluirTime, irMenu, abrirLista, abrirClubeNaEscolha, abrirSimulador, fecharSimulador,

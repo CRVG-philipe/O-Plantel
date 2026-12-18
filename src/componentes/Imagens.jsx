@@ -49,6 +49,9 @@ export function Foto({ p, z = 40 }) {
   if (p.hd) {
     return <img className="face" src={`img/players/${p.hd}.webp`} alt="" loading="lazy" decoding="async" width={z} height={z} style={{ width: z, height: z }} />;
   }
+  if (p.fotoBase) {
+    return <img className="face" src={`fotos-base/${p.fotoBase}.webp`} alt="" loading="lazy" decoding="async" width={z} height={z} style={{ width: z, height: z }} />;
+  }
   if (p.sp != null && p.sp >= 0) {
     // Sprite: uma imagem grande com 32 fotos por linha; mostramos só o "quadradinho" do jogador
     const C = 32, c = p.sp % C, r = Math.floor(p.sp / C);

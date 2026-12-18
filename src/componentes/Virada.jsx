@@ -236,6 +236,21 @@ function Evolucao({ previa, promover, alternar }) {
         </div>
         <p className="mute vir-nota">★★★ = joia: tende a evoluir rápido. Promovidos entram no elenco com contrato de 3 anos.</p>
       </section>
+      {previa.saemDaBase?.length > 0 && (
+        <section className="sec" id="vir-sai-base">
+          <h2><span>Saem da base (sub-20)</span><span>{previa.saemDaBase.length}</span></h2>
+          <div className="card vir-lista">
+            {previa.saemDaBase.map((x) => (
+              <div className="vir-evo" key={x.id}>
+                {D.BYID[x.id] ? <Foto p={D.BYID[x.id]} z={30} /> : null}
+                <span className="vir-nome">{x.n}<small><Pos pos={x.pos} /> completa {x.a} anos sem subir ao profissional</small></span>
+                <Ovr p={{ ovr: x.ovr }} />
+              </div>
+            ))}
+          </div>
+          <p className="mute vir-nota">Quem não sobe até os 21 anos deixa a base no começo da próxima temporada. Para ficar com algum, suba-o na aba Base do Elenco antes de encerrar a temporada.</p>
+        </section>
+      )}
     </>
   );
 }

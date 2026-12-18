@@ -74,6 +74,17 @@ export function Fatos({ p }) {
 // [0,0,0,0] = não entrou em campo: mostra "0 jogos", sem nota e sem médias ("—").
 export function Estatisticas({ p }) {
   const s = p.st;
+  // Jogador da base (sub-20): a melhor temporada dele nas ligas de base (Sofascore)
+  if (!s && p.stBase) {
+    const b = p.stBase, media = (x) => (b.j > 0 ? dec(x / b.j) : "—");
+    const itens = [[b.j, "Jogos"], [b.g, "Gols"], [b.a, "Assistências"], [media(b.g), "Gols por jogo"], [media(b.a), "Assist. por jogo"], [b.nota ? <span className={`nota ${classeNota(b.nota)}`}>{dec(b.nota)}</span> : "—", "Nota média"]];
+    return (
+      <div className="stt" id="stats-base">
+        <div className="sth">Na base · {b.comp}<span>Sofascore</span></div>
+        <div className="stg">{itens.map(([v, l]) => <div key={l}><b>{v}</b><span>{l}</span></div>)}</div>
+      </div>
+    );
+  }
   if (!s) {
     return (
       <div className="stt">

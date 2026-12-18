@@ -11,8 +11,11 @@
 //     x?: [id ou 0, ...]                          titulares na ordem das vagas da formação
 //     r?: [[vaga, id, id?], ...]                  reservas
 //     u?: [[id, nome, posição, idade, valor]]     jogadores criados ("N0", "N1"...)
+//     p?: ["tm:123", "sofa:456"]                  jogadores da base (sub-20) do clube que sobem para o profissional
 //     t?: { n, s, c, c2, m, l, x } }              time criado do zero (nome, sigla, cores, modelo, liga, caixa inicial)
 //   Jogador do próprio clube vira só o número ("T1958-12" → 12); os outros ficam com o id inteiro.
+//   Jogadores da base (ids "T1958-btm123") só existem depois de carregar public/base-sub20.json: linkUsaBase() diz se
+//   o link precisa dela (o App e o Plantel carregam antes de abrir).
 //
 // Quem abre o link não confia em nada do que vem nele: decodificarPlano() confere clube, liga, jogadores, valores,
 // cores e textos, e descarta o que não existe mais (por exemplo, um jogador que saiu da base numa atualização).
@@ -23,6 +26,7 @@ import { norm } from "./formato.js";
 import { calcularDinheiro } from "./dinheiro.js";
 import { devolvidos, elencoAtual, elencoOriginal, jogador, saidas, vendidosFora, voltam } from "./elenco.js";
 import { completarTime, escalarSozinho, forcaAntes, forcaDoTime, preencherVagas } from "./escalacao.js";
+import { daBase, promovidos } from "./base.js";
 
 const VERSAO = 1;
 const ST = { vende: "v", empresta: "e", libera: "l" };
@@ -72,6 +76,7 @@ export function codificarPlano(plano, time = null) {
   if (r.length) o.r = r;
   const u = (plano.custom || []).map((p) => [curtoCriado.get(p.id), p.n, p.pos, p.a, valor(p.v)]);
   if (u.length) o.u = u;
+  if (plano.base?.length) o.p = [...plano.base];
   if (time) o.t = { n: time.n, s: time.sigla, c: time.c, c2: time.c2, m: time.modelo, l: time.lg, x: valor(time.caixa) };
   return paraBase64url(JSON.stringify(o));
 }
@@ -85,6 +90,11 @@ export function linkDoPlano(plano, time = null, base = window.location) {
 export function codigoDaUrl(hash = window.location.hash) {
   const m = /^#plano=([A-Za-z0-9_-]{4,20000})$/.exec(hash || "");
   return m ? m[1] : null;
+}
+
+// O link usa jogadores da base (sub-20)? (aí é preciso carregar a base antes de decodificar)
+export function linkUsaBase(codigo) {
+  try { return /"(tm|sofa):\d|-b(tm|sofa)\d/.test(deBase64url(codigo)); } catch (e) { return false; }
 }
 
 // ---------- Decodificar (com conferência de tudo) ----------
@@ -170,6 +180,9 @@ export function decodificarPlano(codigo) {
     if (doClube) emp[id] = { s: EMP_[s], fee: dinheiroOk(fee) };
   }
   if (Object.keys(emp).length) plano.emp = emp;
+  // Jogadores da base que sobem: só os da base deste clube que existem (sem repetir)
+  const base = [...new Set((Array.isArray(o.p) ? o.p.slice(0, 60) : []).filter((x) => typeof x === "string" && /^(tm|sofa):\d{1,12}$/.test(x) && daBase(club, x)))];
+  if (base.length) plano.base = base;
 
   // Titulares e reservas: só quem está no elenco planejado (o resto o completarTime arruma)
   const noElenco = new Set(elencoAtual(plano).filter(Boolean).map((p) => p.id));
@@ -201,7 +214,7 @@ export function decodificarPlano(codigo) {
 export function dadosDoCartao(plano, { nomePlano = "", criterio = "v" } = {}) {
   const c = D.CL[plano.club], L = D.LG[c.lg], k = plano.club;
   const doClube = new Set(elencoOriginal(plano).map((p) => p.id));
-  const vieram = new Set([...plano.ins.map((m) => m.id), ...voltam(plano).map((m) => m.p.id)]);
+  const vieram = new Set([...plano.ins.map((m) => m.id), ...voltam(plano).map((m) => m.p.id), ...promovidos(plano).map((p) => p.id)]);
   const vagas = FORMS[plano.form].map(([vaga, x, y], i) => {
     const p = plano.xi[i] ? jogador(plano, plano.xi[i]) : null;
     return { vaga, x, y, p, novo: !!p && (vieram.has(p.id) || !doClube.has(p.id)) };
@@ -212,6 +225,7 @@ export function dadosDoCartao(plano, { nomePlano = "", criterio = "v" } = {}) {
   const chegam = [
     ...plano.ins.map((m) => { const p = jogador(plano, m.id); return { p, tipo: m.type, fee: m.fee, de: origem(p) }; }).filter((m) => m.p),
     ...voltam(plano).map((m) => ({ p: m.p, tipo: "volta", fee: null })),
+    ...promovidos(plano).map((p) => ({ p, tipo: "base", fee: null })),
   ].sort(porQualidade);
   const saem = [
     ...saidas(plano).filter((m) => m.p).map((m) => ({ p: m.p, tipo: m.x.s, fee: m.x.fee })),

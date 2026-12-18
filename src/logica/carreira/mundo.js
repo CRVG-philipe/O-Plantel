@@ -15,6 +15,7 @@ import { D } from "../dados.js";
 import { misturar } from "../simulacao/aleatorio.js";
 import { norm } from "../formato.js";
 import { proximoMundial } from "../simulacao/copas.js";
+import { envelhecerBase, restaurarBase } from "../base.js";
 
 // Número entre 0 e 1, sempre o mesmo para os mesmos argumentos. O "embaralhamento final" (fmix32, do MurmurHash3)
 // garante que ids quase iguais ("T42-3" e "T42-4") deem números bem diferentes (o misturar sozinho daria quase iguais).
@@ -141,6 +142,7 @@ export function restaurarMundo() {
   for (const [k, n] of ORIGINAL.copas) if (D.COPAS?.copas?.[k]) D.COPAS.copas[k].nome = n;
   D.EMP = ORIGINAL.EMP;
   D.ANO = 0;
+  restaurarBase(); // jogadores da base (sub-20): voltam aos dados reais (e ao D.BYID)
   aplicado = null;
 }
 
@@ -155,6 +157,13 @@ export function sincronizarMundo(car) {
   if (alvo) aplicarMundo(car);
 }
 export const mundoAplicado = () => aplicado;
+// A base (sub-20) acabou de carregar com o mundo da carreira já aplicado: aplica de novo, para ela envelhecer também
+export function aoCarregarBase() {
+  if (!CONTEXTO || !aplicado) return;
+  const c = CONTEXTO;
+  restaurarMundo();
+  aplicarMundo(c);
+}
 
 // O limite de contrato "acabando antes da temporada" no ano da carreira
 const limiteContrato = (L, anos) => (L.cal ? `${2026 + anos}-12` : `${2027 + anos}-06`);
@@ -209,10 +218,13 @@ export function aplicarMundo(car) {
     const ctr = contratos[b.id] || b.ctr;
     const p = { id: b.id, num: "", n: b.n, nn: norm(b.n), nasc: "", pos: b.pos, ctr, v: tr.v, vEst: true, nat: b.nat, a: tr.a, st: null, sp: -1, hd: 0,
       lg: ligaDe(club), club, end26: !!ctr && ctr <= limiteContrato(L, anos), ovr: tr.ovr, atr: null, base: true, criadoPor: b.criadoPor };
+    if (b.sub20) Object.assign(p, { fotoBase: b.foto || null, nasc: b.nasc || "", num: b.num || "" }); // subiu da base (sub-20): já é profissional
     D.BYID[p.id] = p;
     novos.push(p);
   }
   D.ALL = novos;
+  // Jogadores da base (sub-20) dos clubes: envelhecem e evoluem como todos (quem subiu já está em car.base, acima)
+  envelhecerBase((id, o, v, a, nT) => trajetoria(id, o, v, a, nT, bonus[id] || 0), n);
   aplicado = assinatura(car);
 }
 

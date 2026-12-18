@@ -24,7 +24,7 @@ export default function PainelFiltros({ app }) {
   const lgPlano = D.CL[app.plano.club].lg; // liga do clube do plano (regra de estrangeiros)
 
   // Nacionalidades de quem está na liga/clube escolhidos, com quantos jogadores tem cada uma
-  const nats = useMemo(() => nacionalidadesDoMercado(app.plano, t.lg, t.club), [app.plano, t.lg, t.club]);
+  const nats = useMemo(() => nacionalidadesDoMercado(app.plano, t.lg, t.club, t.base), [app.plano, t.lg, t.club, t.base]);
   const natFora = t.nat && !nats.some(([n]) => n === t.nat); // a escolhida não existe nessa liga/clube
 
   // Ao aplicar, cada faixa fica em ordem (quem digitou 80 no mínimo e 70 no máximo ganha 70–80)
@@ -71,6 +71,7 @@ export default function PainelFiltros({ app }) {
       <Opcao marcado={!!t.semEst} titulo="Só jogadores que não ocupam vaga de estrangeiro"
         detalhe={`No seu clube (${D.LG[lgPlano].n}): ${textoRegra(regraDaLiga(lgPlano))}.`} onClick={() => muda("semEst", !t.semEst)} />
       <Opcao marcado={t.free} titulo="Contrato acabando" detalhe="Termina antes da próxima temporada: podem chegar sem custo." onClick={() => muda("free", !t.free)} />
+      <Opcao marcado={!!t.base} titulo="Incluir jogadores da base" detalhe="Os sub-20 dos outros clubes (5 grandes ligas e Séries A e B). Sem valor de mercado, custam € 0,1 mi." id="f-base" onClick={() => muda("base", !t.base)} />
       <div className="acts" style={{ marginTop: 8 }}>
         <button className="btn" id="clr" onClick={() => aplicar({ ...FILTROS_PADRAO })}>Limpar</button>
         <button className="btn pri" id="ok" onClick={() => aplicar(t)}>Aplicar</button>

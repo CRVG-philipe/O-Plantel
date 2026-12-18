@@ -221,6 +221,7 @@ export async function carregarDados() {
   const [DATA, APELIDOS, ESTIMADOS, EMPRESTIMOS, OVERALL, AJUSTES, ESTRANGEIROS, ACESSO, ZONAS, ATUAL, FORMATOS, COPAS, NACS, RIVAIS] = await Promise.all([fetch("data.json").then((r) => r.json()),
     carregarApelidos(), carregarEstimados(), carregarEmprestimos(), carregarOverall(), carregarAjustesOverall(), carregarRegrasEstrangeiros(),
     carregarAcesso(), carregarZonas(), carregarLigasDe("temporada-atual.json"), carregarLigasDe("formatos-ligas.json"), carregarCopas(), carregarNacionalidades(), carregarRivais()]);
+  D.BASE = null; // base (sub-20): é montada de novo sobre estes dados quando precisar (logica/base.js)
   Object.assign(D, { DATA, APELIDOS, ESTRANGEIROS, ACESSO, ZONAS, NACS, LG: {}, CL: {}, ALL: [], BYID: {}, EMP: {} }); // começa do zero
   D.ATUAL = ATUAL?.ligas || null;
   D.ATUAL_DATA = ATUAL?.atualizado || "";

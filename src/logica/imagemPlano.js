@@ -171,6 +171,7 @@ function rotulo(m) {
   if (m.tipo === "emprestimo") return "empréstimo";
   if (m.tipo === "livre") return "livre";
   if (m.tipo === "volta") return "volta";
+  if (m.tipo === "base") return "da base";
   if (m.tipo === "empresta") return "emprestado";
   if (m.tipo === "libera") return "liberado";
   if (m.tipo === "devolve") return "devolvido";
@@ -188,7 +189,7 @@ function novaTela(F) {
   return ctx ? { tela, ctx } : null;
 }
 const carregarEscudo = (clube) => (clube.criado || !clube.hd ? null : carregar(`img/teams/${clube.hd}.webp`));
-const carregarFotos = (lista) => Promise.all(lista.map((p) => (p?.hd ? carregar(`img/players/${p.hd}.webp`) : null)));
+const carregarFotos = (lista) => Promise.all(lista.map((p) => (p?.hd ? carregar(`img/players/${p.hd}.webp`) : p?.fotoBase ? carregar(`fotos-base/${p.fotoBase}.webp`) : null)));
 
 // Fundo: a cor do clube (escura o bastante para o texto branco), escurecendo para baixo, com brilho da 2ª cor
 // e o escudo grande como marca-d'água no canto. Devolve a cor de base (usada no rodapé).
@@ -379,6 +380,7 @@ function detalhe(m, chega) {
   if (p.a) partes.push(`${p.a} anos`);
   if (chega) {
     if (m.tipo === "volta") partes.push("volta de empréstimo");
+    else if (m.tipo === "base") partes.push("sobe da base");
     else if (m.de) partes.push("do " + m.de);
     else if (String(p.id).startsWith("NOVO")) partes.push("criado no Plantel");
   } else {

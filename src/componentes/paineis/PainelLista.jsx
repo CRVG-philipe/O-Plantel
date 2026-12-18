@@ -31,7 +31,7 @@ export function PainelFiltrosLista({ app }) {
   const P = PAISES.find((p) => p.sigla === t.pais);
   const ligas = P ? ligasEmOrdem(P) : D.LEAGUES.map((l) => l.k);
   const clubes = D.CLUBS.filter((c) => (t.liga ? c.lg === t.liga : P ? P.ligas.includes(c.lg) : true)).sort((a, b) => a.n.localeCompare(b.n));
-  const nats = useMemo(() => nacionalidadesDaLista(t), [t.pais, t.liga, t.clube]); // eslint-disable-line
+  const nats = useMemo(() => nacionalidadesDaLista(t), [t.pais, t.liga, t.clube, t.base]); // eslint-disable-line
   const aplicar = (f) => {
     app.setLista({ ...f, idade: ordenarFaixa(f.idade), valor: ordenarFaixa(f.valor), ovr: ordenarFaixa(f.ovr), pag: 1 });
     app.fecharPainel();
@@ -72,6 +72,7 @@ export function PainelFiltrosLista({ app }) {
       <Faixa id="lfo" rotulo="Overall" valor={t.ovr} onChange={(f) => muda("ovr", f)} />
       <Opcao marcado={t.fim} titulo="Jogadores em fim de contrato" detalhe="O contrato termina antes da próxima temporada da liga dele." onClick={() => muda("fim", !t.fim)} />
       <Opcao marcado={t.emp} titulo="Emprestados" detalhe="Só quem está emprestado a outro clube." onClick={() => muda("emp", !t.emp)} />
+      <Opcao marcado={t.base !== false} titulo="Incluir jogadores da base" detalhe="Os sub-20 dos clubes das 5 grandes ligas e das Séries A e B." id="lf-base" onClick={() => muda("base", t.base === false)} />
       <div className="acts" style={{ marginTop: 8 }}>
         <button className="btn" id="lclr" onClick={limpar}>Limpar</button>
         <button className="btn pri" id="lok" onClick={() => aplicar(t)}>Aplicar</button>

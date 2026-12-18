@@ -12,11 +12,14 @@
 //           { "<id>": { s: "devolver"|"comprar"|"vender"|"voltar", fee } }; sem escolha = continua emprestado.
 //           Recebidos por empréstimo: devolver (sai, sem dinheiro) ou comprar (paga o valor, fica).
 //           Emprestados a outros clubes: vender (entra o valor) ou voltar (volta ao elenco e conta em tudo).
+//   base    (campo novo, pode faltar) jogadores da base (sub-20) que sobem para o profissional: ["tm:123", "sofa:456"].
+//           Não custam nada; contam no elenco, nos estrangeiros, na escalação e no simulador (ver base.js).
 import { D } from "./dados.js";
 import { FORMS, NEED } from "./constantes.js";
 import { NOME_VAGA, nivel, rotuloVaga } from "./compatibilidade.js";
 import { short } from "./formato.js";
 import { dinheiro, calcularDinheiro } from "./dinheiro.js";
+import { promovidos } from "./base.js";
 
 export function novoPlano(k) {
   return { club: k, budget: null, st: {}, ins: [], form: "4-3-3", xi: {}, custom: [] };
@@ -50,12 +53,13 @@ export const vendidosFora = (plano) => comEscolha(plano, "vender");
 // Elenco original do clube (antes de qualquer mudança)
 export const elencoOriginal = (plano) => D.ALL.filter((p) => p.club === plano.club);
 
-// Elenco planejado: quem fica (sem os recebidos devolvidos) + quem chega + quem volta de empréstimo.
+// Elenco planejado: quem fica (sem os recebidos devolvidos) + quem chega + quem volta de empréstimo + quem sobe da base.
 // Quem está emprestado a outro clube não conta (nem no total, nem na idade, nem na escalação), a menos que volte.
 export function elencoAtual(plano) {
   return D.ALL.filter((p) => p.club === plano.club && situacao(plano, p.id).s === "fica" && situacaoEmp(plano, p.id).s !== "devolver")
     .concat(plano.ins.map((m) => jogador(plano, m.id)))
-    .concat(voltam(plano).map((m) => m.p));
+    .concat(voltam(plano).map((m) => m.p))
+    .concat(promovidos(plano));
 }
 
 // Quem sai: [{ p: jogador, x: { s, fee } }]
@@ -64,7 +68,7 @@ export function saidas(plano) {
 }
 
 // Contagem do card "chegam · saem" do topo
-export const nChegam = (plano) => plano.ins.length + voltam(plano).length;
+export const nChegam = (plano) => plano.ins.length + voltam(plano).length + promovidos(plano).length;
 export const nSaem = (plano) => saidas(plano).length + devolvidos(plano).length + vendidosFora(plano).length;
 
 // Pontos de atenção da aba Resumo
@@ -96,6 +100,7 @@ export function textoDoPlano(plano) {
     const p = jogador(plano, mv.id);
     return "+ " + p.n + " (" + p.pos + ") " + (mv.type === "emprestimo" ? "empréstimo" : mv.fee ? dinheiro(mv.fee) : "grátis");
   }).concat(voltam(plano).map(({ p }) => "+ " + p.n + " (" + p.pos + ") volta de empréstimo"))
+    .concat(promovidos(plano).map((p) => "+ " + p.n + " (" + p.pos + ") sobe da base"))
     .concat(comprados(plano).map(({ p, x }) => "= " + p.n + " (" + p.pos + ") comprado " + dinheiro(+x.fee || 0)))
     .join("\n") || "ninguém";
   const saem = o.map(({ p, x }) => "− " + p.n + " (" + { vende: "venda " + dinheiro(+x.fee || 0), empresta: "empréstimo", libera: "liberado" }[x.s] + ")")

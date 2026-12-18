@@ -26,6 +26,7 @@ const FORMATOS = JSON.parse(fs.readFileSync("public/formatos-ligas.json", "utf8"
 const COPAS = JSON.parse(fs.readFileSync("public/copas.json", "utf8"));               // simulador: copas
 const NACS = JSON.parse(fs.readFileSync("public/nacionalidades.json", "utf8"));       // dupla nacionalidade
 const RIVAIS = JSON.parse(fs.readFileSync("public/rivais.json", "utf8"));             // clássicos (janela da IA)
+const BASE = JSON.parse(fs.readFileSync("public/base-sub20.json", "utf8"));           // jogadores da base (sub-20)
 let semEstimados = false; // true = simula o valores-estimados.json fora do ar
 const CHAVE = "plantel:v2";
 // Cotação que a "API de mentira" devolve nos testes
@@ -59,6 +60,7 @@ beforeEach(() => {
     if (String(url).includes("copas")) return { ok: true, json: async () => structuredClone(COPAS) };
     if (String(url).includes("nacionalidades")) return { ok: true, json: async () => structuredClone(NACS) };
     if (String(url).includes("rivais")) return { ok: true, json: async () => structuredClone(RIVAIS) };
+    if (String(url).includes("base-sub20")) return { ok: true, json: async () => structuredClone(BASE) };
     if (String(url).includes("overall")) return { ok: true, json: async () => structuredClone(OVERALL) };
     if (String(url).includes("valores-estimados")) {
       if (semEstimados) throw new Error("fora do ar");
@@ -1791,3 +1793,63 @@ test("modo carreira: criar, jogar a temporada, fim de temporada (balanço, contr
   expect(document.querySelector("#minhas-carreiras").textContent).toMatch(/Temporada 2 \(2028\)/);
   expect(document.querySelector(".ini-titulo").textContent).toMatch(/2027/);
 }, 60000);
+
+test("base (sub-20): aba Base, subir para o profissional, voltar para a base e 'Incluir base' no Mercado (plano antigo sem o campo)", async () => {
+  // Plano salvo no formato antigo (sem "base"), com € 20 mi
+  const fla = DATA.clubs.find((c) => c.lg === "BRA" && c.n === "Flamengo").k;
+  localStorage.setItem(CHAVE, JSON.stringify({ plans: { [fla]: { club: fla, budget: 20, st: {}, ins: [], form: "4-3-3", xi: {}, custom: [] } }, last: fla }));
+  render(<App />);
+  clique(await screen.findByRole("button", { name: /Flamengo 2027/ }));
+  const jogadores = () => +document.querySelector("#sum .stat:nth-child(2) b").textContent;
+  const n0 = jogadores();
+  // Aba Base: carrega o arquivo e mostra os jogadores, do maior overall para o menor
+  clique(document.querySelector("#elenco-base"));
+  const lista = await waitFor(() => { const l = document.querySelector("#base-lista"); expect(l).toBeTruthy(); return l; });
+  const linhas = [...lista.querySelectorAll(".row")];
+  const nBase = linhas.length;
+  expect(nBase).toBeGreaterThan(15);
+  const ovrs = linhas.map((l) => +l.querySelector(".ovr")?.textContent || 0);
+  expect([...ovrs].sort((a, b) => b - a)).toEqual(ovrs);
+  // Filtro por posição
+  clique(within(document.querySelector("#base-pos")).getByRole("button", { name: "Goleiros" }));
+  expect([...document.querySelectorAll("#base-lista .row .pos")].every((p) => p.textContent === "GOL")).toBe(true);
+  clique(within(document.querySelector("#base-pos")).getByRole("button", { name: "Todos" }));
+  // Subir o primeiro: entra no elenco, sem custo, com o selo "Sobe da base"
+  const nome = document.querySelector("#base-lista .row .nm").firstChild.textContent;
+  clique(document.querySelector("#base-lista .row"));
+  clique(await screen.findByRole("button", { name: "Subir para o profissional" }));
+  expect(jogadores()).toBe(n0 + 1);
+  expect(caixa()).toBe("€ 20 mi");
+  expect(document.querySelectorAll("#base-lista .row").length).toBe(nBase - 1);
+  clique(document.querySelector("#elenco-pro"));
+  const sobe = document.querySelector("[id^=sobe-]");
+  expect(sobe.textContent).toContain(nome);
+  expect(sobe.textContent).toContain("Sobe da base");
+  expect(JSON.parse(localStorage.getItem(CHAVE)).plans[fla].base.length).toBe(1);
+  // Resumo: "Sobem da base"
+  clique(screen.getByRole("tab", { name: "Resumo" }));
+  expect(document.querySelector("#sobem-base").textContent).toContain(nome);
+  // Voltar para a base
+  clique(screen.getByRole("tab", { name: "Elenco" }));
+  clique(document.querySelector("[id^=sobe-]"));
+  clique(await screen.findByRole("button", { name: "Voltar para a base" }));
+  expect(jogadores()).toBe(n0);
+  expect(document.querySelector("[id^=sobe-]")).toBeNull();
+  // Mercado: "Incluir jogadores da base" desligado por padrão; ligado, aparece o selo "Base"
+  clique(screen.getByRole("tab", { name: "Mercado" }));
+  expect(document.querySelectorAll(".selo-base").length).toBe(0);
+  clique(document.querySelector("#fOpen") || document.querySelector(".fbtn"));
+  clique(await waitFor(() => { const b = document.querySelector("#f-base"); expect(b).toBeTruthy(); return b; }));
+  clique(document.querySelector("#ok"));
+  fireEvent.change(document.querySelector("#q") || document.querySelector("input[type=search]"), { target: { value: "Palmeiras" } });
+  await waitFor(() => expect(document.querySelectorAll(".selo-base").length).toBeGreaterThan(0));
+});
+
+test("Base não disponível para clube sem base no arquivo", async () => {
+  const k = DATA.clubs.find((c) => c.lg === "ESP" && c.n === "Real Sociedad").k;
+  localStorage.setItem(CHAVE, JSON.stringify({ plans: { [k]: { club: k, budget: 20, st: {}, ins: [], form: "4-3-3", xi: {}, custom: [] } }, last: k }));
+  render(<App />);
+  clique(await waitFor(() => { const b = document.getElementById("plano-" + k); expect(b).toBeTruthy(); return b; }));
+  clique(document.querySelector("#elenco-base"));
+  expect((await screen.findByText("Base não disponível para este clube.")).id).toBe("base-indisponivel");
+});

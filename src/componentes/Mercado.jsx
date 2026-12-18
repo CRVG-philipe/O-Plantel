@@ -7,7 +7,7 @@ import { dinheiro, calcularDinheiro, precoDeCompra } from "../logica/dinheiro.js
 import { buscarJogadores, contarFiltros } from "../logica/mercado.js";
 import { notasDoMercado } from "../logica/recomendacao.js";
 import { ehEstrangeiro, regraDaLiga, temLimite } from "../logica/estrangeiros.js";
-import { Avatar, Ovr, Bandeiras, MiniStats, Nota, Pos, Valor } from "./Jogador.jsx";
+import { Avatar, Ovr, Bandeiras, MiniStats, Nota, Pos, SeloBase, Valor } from "./Jogador.jsx";
 
 const ORDEM = { rec: "Recomendados", vd: "Valor ↓", va: "Valor ↑", a: "Idade ↑", n: "Nota ↓", o: "Overall ↓" };
 const N_SELO = 10; // os 10 primeiros da lista em "Recomendados" ganham o selo
@@ -84,6 +84,7 @@ export default function Mercado({ app }) {
                       <div className={"s" + (cabe ? "" : " falta")}>{cabe ? "cabe no caixa" : "faltam " + dinheiro(preco - caixa)}</div>
                       {comLimite && ehEstrangeiro(p, lgPlano) && <span className="selo-est" title="Ocuparia uma vaga de estrangeiro no seu clube">Estrangeiro</span>}
                       {p.emp && <span className="selo-emp" title={`Emprestado até ${ctrTxt(p.emp.ate)}`}>Emprestado · dono: {p.emp.de.n}</span>}
+                      {p.sub20 && <SeloBase />}
                       {i < comSelo && <span className="selo-rec" title={`Nota de recomendação: ${notas.get(p.id)} de 100`}>★ Recomendado</span>}
                     </div>
                     <span className="add" aria-hidden="true">+</span>

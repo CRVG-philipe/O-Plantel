@@ -63,6 +63,9 @@ export function Ovr({ p, grande = false }) {
   return <span className={`ovr ${classeOvr(p.ovr)}${g}`} title="Overall">{p.ovr}</span>;
 }
 
+// Selo "Base": jogador da base (sub-20) de um clube
+export const SeloBase = () => <span className="selo-base" title="Jogador da base (sub-20)">Base</span>;
+
 // Selo da posição na cor do setor ("GOL", "ZAG"...)
 export const Pos = ({ pos }) => <span className="pos" style={{ "--pc": corDoSetor(pos) }}>{pos}</span>;
 
@@ -75,12 +78,15 @@ export function Nota({ st, className = "" }) {
 
 // Jogos, gols e assistências como números destacados (ou o aviso de que não há estatísticas).
 // Quem não entrou em campo ([0,0,0,0]) aparece com "0 jogos" e sem nota (o selo Nota some sozinho).
+// Jogador da base (sub-20) sem estatísticas no profissional: as da melhor temporada nas ligas de base.
 export function MiniStats({ p, comNota = false }) {
-  const s = p.st;
+  const b = !p.st && p.stBase ? p.stBase : null;
+  const s = p.st || (b ? [b.j, b.g, b.a, b.nota] : null);
   if (!s) return <div className="sub st">Estatísticas indisponíveis</div>;
   return (
-    <div className="sub st ministats">
+    <div className="sub st ministats" title={b ? b.comp : undefined}>
       <span><b>{s[0]}</b>jogos</span><span><b>{s[1]}</b>gols</span><span><b>{s[2]}</b>assist.</span>
+      {b && <span className="mute">na base</span>}
       {comNota && <Nota st={s} className="so-celular" />}
     </div>
   );

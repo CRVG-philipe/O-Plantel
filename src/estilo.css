@@ -181,6 +181,16 @@ img.face{object-fit:cover;object-position:top;background-color:#fff} /* fotos HD
 .selo-emp{display:block;margin-top:4px;font-size:10.5px;font-weight:600;line-height:1.5;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis;
   padding:1px 7px;border-radius:99px;color:var(--mute);background:var(--sf2)}
 @media (max-width:560px){.selo-emp{font-size:9.5px;padding:0 5px;max-width:118px}}
+/* base (sub-20): selo "Base" nas listas, chave Profissional | Base no Elenco e a lista da base */
+.selo-base{display:inline-block;margin-left:6px;vertical-align:1px;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1.5;padding:0 6px;
+  border-radius:99px;color:var(--clubVisInk);background:var(--clubVis)}
+.rt .selo-base{display:block;margin:4px 0 0 auto;width:max-content}
+.elenco-modo{display:flex;gap:4px;padding:4px;margin:4px 0 12px;border-radius:12px;background:var(--sf2)}
+.elenco-modo button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;font-weight:600;color:var(--mute)}
+.elenco-modo button[aria-pressed="true"]{background:var(--sf);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.elenco-modo button small{margin-left:6px;font-weight:600;color:var(--mute2)}
+.base-vazia{padding:18px;text-align:center;color:var(--mute)}
+.pill.base{background:var(--clubVis);color:var(--clubVisInk)}
 /* valor estimado (sem valor no Transfermarkt): "~€ 300 mil", com o aviso ao passar o mouse */
 .estimado{cursor:help}
 /* selo "Recomendado" nos 10 primeiros do Mercado (ordem Recomendados), na cor do clube */
